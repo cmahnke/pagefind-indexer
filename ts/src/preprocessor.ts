@@ -1,0 +1,565 @@
+import * as cheerio from "cheerio";
+import type { Element } from "domhandler";
+import { readFileSync } from "node:fs";
+import { log } from "./log.js";
+import { typeFn, variants } from "./wikidata.js";
+import type { EnrichmentFunction, EnrichmentNode, IndexConfig } from "./types.js";
+
+/**
+ * Mirror of indexer/pagefind_indexer.py preprocessing:
+ *   - get_redirect_url
+ *   - sed_style_replace / extract / generate_css_selector
+ *   - preprocess_html_file (add_meta / add_attr / expand_args)
+ *
+ * Parsing: Python uses BeautifulSoup with "html.parser". The TS mirror uses
+ * cheerio (htmlparser2). The trees agree on well-formed input; differences
+ * in serialization (attribute order, void-element formatting) do not affect
+ * Pagefind, which re-parses the output. Parity tests compare the *parsed*
+ * attribute/text results, not raw bytes.
+ *
+ * Two Python quirks are reproduced faithfully (and pinned by tests):
+ *   1. `expand_args` uses Python str.format(**ctx): a `{lang}` placeholder is
+ *      replaced; a missing key raises KeyError, which the caller catches and
+ *      logs as a failed enrichment call. Non-string arg values (e.g. YAML
+ *      booleans for ignore_unchanged) raise AttributeError in Python
+ *      ('bool' object has no attribute 'format'); the TS mirror raises the
+ *      same way so the error path is exercised identically.
+ *   2. `generate_css_selector` escapes a leading-digit id/class token as
+ *      "\49\50\51" (hex escapes without a terminating space), which soupsieve
+ *      then parses as different characters, so verification fails and the
+ *      function returns None. Reproduced by using CSS.escape-free manual
+ *      escaping identical to the Python code, and validating with cheerio.
+ */
+
+export const DATA_ATTRIBUTE_PREFIX = "data-pagefind-";
+export const DEFAULT_LANG = "de";
+
+export const warnedSelectors = new Set<string>();
+
+/** Test hook: reset the module-level warned-selectors set. */
+export function clearWarnedSelectors(): void {
+  warnedSelectors.clear();
+}
+
+export function getRedirectUrl(htmlContent: string): string | null {
+  const $ = cheerio.load(htmlContent, { xml: false });
+  const meta = $("meta").filter((_, el) => {
+    const v = $(el).attr("http-equiv");
+    return v !== undefined && /^refresh$/i.test(v);
+  })[0];
+  if (meta && $(meta).attr("content") !== undefined) {
+    const content = $(meta).attr("content")!;
+    const match = content.match(/url\s*=\s*(?:["'](.*?)["']|([^;]+))/i);
+    if (match) {
+      return match[1] !== undefined ? match[1]! : match[2]!.trim();
+    }
+  }
+  return null;
+}
+
+/** Node adapter: exposes the EnrichmentNode interface over a cheerio element. */
+function adaptNode($: cheerio.CheerioAPI, el: Element): EnrichmentNode & { _el: Element; _$: cheerio.CheerioAPI } {
+  return {
+    _el: el,
+    _$: $,
+    get text(): string {
+      return $(el).text();
+    },
+    get name(): string {
+      return el.tagName.toLowerCase();
+    },
+    hasAttr(attr: string): boolean {
+      return $(el).attr(attr) !== undefined;
+    },
+    getAttr(attr: string): string | string[] | undefined {
+      const v = $(el).attr(attr);
+      if (v === undefined) return undefined;
+      if (attr === "class") return v.split(/\s+/).filter((c) => c !== "");
+      return v;
+    },
+  };
+}
+
+export function sedStyleReplace(input: string, pattern: string): string {
+  if (!(pattern.startsWith("s") && pattern.length >= 6 && pattern.endsWith("g"))) {
+    throw new Error(`Malformed ${pattern}`);
+  }
+  const sep = pattern[1]!;
+  if (pattern.split(sep).length - 1 !== 3) {
+    throw new Error(`Not a valid pattern ${pattern}`);
+  }
+  const rest1 = pattern.slice(2);
+  const idx1 = rest1.indexOf(sep);
+  const search = rest1.slice(0, idx1);
+  const rest2 = rest1.slice(idx1 + 1);
+  const idx2 = rest2.indexOf(sep);
+  const replaceRaw = rest2.slice(0, idx2);
+  const rest = rest2.slice(idx2 + 1);
+  if (!search || rest !== "g") {
+    throw new Error(`Not a valid pattern ${pattern}`);
+  }
+  // Python: replace = replace.replace("$", "\\") then re.sub with MULTILINE.
+  // Convert sed-style $1 / $& etc. to JS replacement syntax.
+  const replace = replaceRaw.replace(/\$/g, "\\").replace(/\\([0-9])/g, "$$$1");
+  const re = new RegExp(search, "gm");
+  return input.replace(re, replace);
+}
+
+export function extract(
+  node: EnrichmentNode,
+  attribute: string | null = null,
+  pattern: string | null = null,
+  ignoreUnchanged: boolean | string = false,
+): string {
+  let text: string;
+  if (attribute === null) {
+    text = node.text;
+  } else if (node.hasAttr(attribute)) {
+    const v = node.getAttr(attribute);
+    text = Array.isArray(v) ? v.join(" ") : (v ?? "");
+  } else {
+    log.warning(`Attribute ${attribute} not set on ${node.name}`);
+    text = "";
+  }
+  if (typeof text !== "string") {
+    text = String(text);
+  }
+
+  let replacedText: string;
+  if (pattern !== null) {
+    replacedText = sedStyleReplace(text, pattern);
+    // Python: `if text == replaced_text and ignore_unchanged:` — truthiness
+    // check, so the string "true" shipped in the example YAML also works.
+    if (text === replacedText && ignoreUnchanged) {
+      replacedText = "";
+    }
+  } else {
+    replacedText = text;
+  }
+  log.debug(`Extracting node, attribute ${attribute}, pattern ${pattern}, result: '${text}'`);
+  return replacedText;
+}
+
+function escapeSelectorToken(selector: string): string {
+  const numericPattern = /^(\d+).*$/;
+  let out = selector;
+  const m = out.match(numericPattern);
+  if (m) {
+    const digits = m[1]!;
+    const escaped = Array.from(digits)
+      .map((c) => "\\" + c.codePointAt(0)!.toString())
+      .join("");
+    out = escaped + out.slice(digits.length);
+  }
+  for (const [k, v] of [
+    [".", "\\."],
+    [":", "\\:"],
+  ] as const) {
+    out = out.split(k).join(v);
+  }
+  return out;
+}
+
+export function generateCssSelector(
+  $: cheerio.CheerioAPI,
+  nodeEl: Element,
+): string | null {
+  const nodeName = nodeEl.tagName.toLowerCase();
+  if (!nodeName || nodeName.startsWith("!")) {
+    return null;
+  }
+
+  // Ancestor chain (Python find_parents, excluding [document]).
+  const ancestors: Element[] = [];
+  let parent: Element | null =
+    nodeEl.parent && nodeEl.parent.type === "tag" ? (nodeEl.parent as Element) : null;
+  while (parent && parent.type === "tag") {
+    ancestors.push(parent);
+    parent =
+      parent.parent && parent.parent.type === "tag" ? (parent.parent as Element) : null;
+  }
+  ancestors.reverse();
+  const pathNodes = [...ancestors, nodeEl];
+
+  const selectorParts: string[] = [];
+  for (const current of pathNodes) {
+    const name = current.tagName.toLowerCase();
+    let part = name;
+
+    const id = $(current).attr("id");
+    const cls = $(current).attr("class");
+    if (id) {
+      part += `#${escapeSelectorToken(id)}`;
+    } else if (cls) {
+      const classes = cls.split(/\s+/).filter((c) => c !== "").map((c) => escapeSelectorToken(c));
+      part += "." + classes.join(".");
+    }
+
+    const parentEl = current.parent;
+    if (parentEl && parentEl.type === "tag" && name !== "html") {
+      const siblings = (parentEl.children ?? []).filter(
+        (s): s is Element => s.type === "tag" && s.tagName.toLowerCase() === name,
+      );
+      if (siblings.length > 1) {
+        const idx = siblings.indexOf(current as never);
+        if (idx >= 0) {
+          part += `:nth-of-type(${idx + 1})`;
+        }
+      }
+    } else if (parentEl && parentEl.type === "root" && name !== "html") {
+      // Python: current_node.parent is the [document] soup for <html> only;
+      // other top-level elements still get nth-of-type. <html> is the only
+      // element whose parent is the document root in a full document, so
+      // this branch is effectively unreachable for well-formed pages.
+    }
+    selectorParts.push(part);
+  }
+
+  const fullSelector = selectorParts.join(" > ");
+
+  // Python: root_document = node.find_parent(None) -> topmost *Tag* ancestor.
+  const topmost =
+    ancestors.length > 0 ? ancestors[0]! : nodeEl;
+  try {
+    const found = $(topmost).find(fullSelector).toArray() as Element[];
+    // Also consider the topmost element itself matching (when selector
+    // describes a path starting at an ancestor of topmost's parent).
+    const selfMatch = $(topmost).is(fullSelector) ? [topmost] : [];
+    const all = [...selfMatch, ...found];
+    if (all.length === 1 && all[0] === nodeEl) {
+      return fullSelector;
+    }
+    return null;
+  } catch (e) {
+    const firstLine = String(e).split("\n")[0]!;
+    if (!warnedSelectors.has(firstLine)) {
+      warnedSelectors.add(firstLine);
+      log.warning(
+        `Skipping malformed CSS selector '${fullSelector}' for element '${nodeName}': ${String(e)} (further identical warnings suppressed)`,
+      );
+    }
+    return null;
+  }
+}
+
+/** Built-in enrichment functions, keyed as in Python globals(). */
+export const enrichmentFunctions: Record<string, EnrichmentFunction> = {
+  extract: (node, attribute, pattern, ignoreUnchanged) =>
+    extract(
+      node,
+      (attribute as string | null | undefined) ?? null,
+      (pattern as string | null | undefined) ?? null,
+      (ignoreUnchanged as boolean | string | undefined) ?? false,
+    ),
+  type: (node, attribute, lang) =>
+    typeFn(node, (attribute as string | null | undefined) ?? "data-wikidata-entity", (lang as string | undefined) ?? "en"),
+  variants: (node, attribute, lang) =>
+    variants(node, (attribute as string | null | undefined) ?? "data-wikidata-entity", (lang as string | undefined) ?? "en"),
+  generate_css_selector: (node) => {
+    const adapted = node as EnrichmentNode & { _el: Element; _$: cheerio.CheerioAPI };
+    if (!adapted._el || !adapted._$) return null;
+    return generateCssSelector(adapted._$, adapted._el);
+  },
+};
+
+/** Python str.format(**ctx) for the subset used here ("{lang}" placeholders). */
+function pythonFormat(template: string, ctx: Record<string, string>): string {
+  return template.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_m, key: string) => {
+    if (!(key in ctx)) {
+      throw new Error(`'${key}'`);
+    }
+    return ctx[key]!;
+  });
+}
+
+function expandArgs(args: unknown, ctx: Record<string, string>): unknown {
+  if (args !== null && typeof args === "object" && !Array.isArray(args)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
+      if (typeof v !== "string") {
+        // Python: i[1].format(**ctx) -> AttributeError on non-strings.
+        throw new Error(`'${typeof v}' object has no attribute 'format'`);
+      }
+      out[k] = pythonFormat(v, ctx);
+    }
+    return out;
+  }
+  if (Array.isArray(args)) {
+    return args.map((e) => {
+      if (typeof e !== "string") {
+        throw new Error(`'${typeof e}' object has no attribute 'format'`);
+      }
+      return pythonFormat(e, ctx);
+    });
+  }
+  if (typeof args !== "string") {
+    throw new Error(`'${typeof args}' object has no attribute 'format'`);
+  }
+  return pythonFormat(args, ctx);
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+/**
+ * Python str() for YAML scalar values, used where the Python code assigns
+ * config values (e.g. weights) directly to attributes. JS loses the
+ * int/float distinction ("7.0" -> 7); Python renders floats with a trailing
+ * ".0" (str(7.0) == "7.0", str(1) == "1"). Non-integers render identically.
+ */
+function pythonStr(v: unknown): string {
+  if (typeof v === "number") {
+    if (Number.isInteger(v) && Number.isFinite(v)) {
+      // YAML parser already collapsed 7.0 to 7, so integers that came from
+      // float literals are indistinguishable from int literals here;
+      // render the float form when the value is integral.
+      return `${v}.0`;
+    }
+    return String(v);
+  }
+  if (v === true) return "True";
+  if (v === false) return "False";
+  if (v === null || v === undefined) return "None";
+  return String(v);
+}
+
+async function callFunction(
+  name: string,
+  node: EnrichmentNode,
+  positional: unknown[],
+  keyword: Record<string, unknown> | null,
+): Promise<string | null | undefined> {
+  const fn = enrichmentFunctions[name];
+  if (!fn) {
+    throw new Error(`name '${name}' is not defined`);
+  }
+  if (keyword !== null) {
+    // Python **kwargs dispatch: pass known params by name, in the
+    // function's declared parameter order, mirroring Python's binding.
+    // extract(node, attribute, pattern, ignore_unchanged),
+    // type/variants(node, attribute, lang).
+    if (name === "extract") {
+      return fn(
+        node,
+        (keyword.attribute as string | null | undefined) ?? null,
+        (keyword.pattern as string | null | undefined) ?? null,
+        (keyword.ignore_unchanged as boolean | string | undefined) ?? false,
+      );
+    }
+    return fn(
+      node,
+      (keyword.attribute as string | null | undefined) ?? "data-wikidata-entity",
+      (keyword.lang as string | undefined) ?? "en",
+    );
+  }
+  return fn(node, ...positional);
+}
+
+/**
+ * Mirror of Python preprocess_html_file().
+ * `config` is the `index:` section. Returns the modified HTML string.
+ */
+export async function preprocessHtml(
+  $: cheerio.CheerioAPI,
+  config: IndexConfig,
+): Promise<string> {
+  const langEls = $("html[lang]").toArray();
+  let lang: string;
+  if (langEls.length > 0 && $(langEls[0]!).attr("lang")) {
+    lang = $(langEls[0]!).attr("lang")!;
+  } else {
+    lang = DEFAULT_LANG;
+  }
+  if (langEls.length > 0) {
+    log.info(`Procesing file, language ${lang}`);
+  } else {
+    log.warning(`Lang tag not found, setting to ${DEFAULT_LANG}`);
+    lang = DEFAULT_LANG;
+  }
+  const ctx: Record<string, string> = { lang };
+
+  const addMeta = async (
+    el: Element,
+    attr: string,
+    field: string,
+    fieldDef: unknown,
+    skipEmpty: boolean,
+  ): Promise<void> => {
+    let attrVal: string | undefined;
+    if (isPlainObject(fieldDef)) {
+      const valueDef = Object.values(fieldDef)[0];
+      if (isPlainObject(valueDef)) {
+        const additionalAttr = `${DATA_ATTRIBUTE_PREFIX}${attr}-${field}`;
+        if ($(el).attr(additionalAttr) !== undefined) {
+          log.warning(
+            `Attribute '${additionalAttr}' already set on element '${el.tagName.toLowerCase()}', skipping`,
+          );
+          return;
+        }
+        if ("function" in valueDef) {
+          let functionResult: string | null | undefined;
+          try {
+            const fnName = String(valueDef.function);
+            if ("args" in valueDef) {
+              const expanded = expandArgs(valueDef.args, ctx);
+              if (isPlainObject(expanded)) {
+                functionResult = await callFunction(fnName, adaptNode($, el), [], expanded);
+              } else if (Array.isArray(expanded)) {
+                functionResult = await callFunction(fnName, adaptNode($, el), expanded, null);
+              } else {
+                functionResult = await callFunction(fnName, adaptNode($, el), [expanded], null);
+              }
+            } else {
+              functionResult = await callFunction(fnName, adaptNode($, el), [], null);
+            }
+          } catch (e) {
+            log.error(
+              `Error calling enrichment function '${String(valueDef.function)}' for field '${field}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+            );
+            functionResult = null;
+          }
+          if (functionResult === null || functionResult === undefined || (skipEmpty && functionResult === "")) {
+            // Python also skips when the function returned None.
+            return;
+          }
+          $(el).attr(additionalAttr, String(functionResult));
+          attrVal = `${field}[${additionalAttr}]`;
+        } else {
+          log.warning(`Unsupported dict value definition ${JSON.stringify(valueDef)} `);
+          return;
+        }
+      } else {
+        attrVal = field + pythonStr(valueDef);
+      }
+    } else {
+      attrVal = field;
+    }
+
+    const targetAttr = DATA_ATTRIBUTE_PREFIX + attr;
+    if ($(el).attr(targetAttr) !== undefined) {
+      const value = `${$(el).attr(targetAttr)}, ${attrVal}`;
+      $(el).attr(targetAttr, value);
+    } else if (attrVal !== undefined) {
+      $(el).attr(targetAttr, attrVal);
+    }
+  };
+
+  const addAttr = async (el: Element, attr: string, fieldDef: unknown): Promise<void> => {
+    if (typeof fieldDef === "string") {
+      $(el).attr(DATA_ATTRIBUTE_PREFIX + attr, "");
+    } else if (isPlainObject(fieldDef)) {
+      const valueDef = Object.values(fieldDef)[0];
+      if (isPlainObject(valueDef)) {
+        if ("function" in valueDef) {
+          let attrVal: unknown;
+          try {
+            const fnName = String(valueDef.function);
+            if ("args" in valueDef && isPlainObject(valueDef.args)) {
+              attrVal = await callFunction(fnName, adaptNode($, el), [], valueDef.args as Record<string, unknown>);
+            } else if ("args" in valueDef && Array.isArray(valueDef.args)) {
+              attrVal = await callFunction(fnName, adaptNode($, el), valueDef.args as unknown[], null);
+            } else {
+              attrVal = await callFunction(fnName, adaptNode($, el), [], null);
+            }
+          } catch (e) {
+            log.error(
+              `Error calling enrichment function '${String(valueDef.function)}' for attribute '${attr}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+            );
+            return;
+          }
+          $(el).attr(DATA_ATTRIBUTE_PREFIX + attr, String(attrVal ?? ""));
+        } else {
+          log.warning(`Unsupported dict value definition ${JSON.stringify(valueDef)} `);
+        }
+      } else {
+        $(el).attr(DATA_ATTRIBUTE_PREFIX + attr, pythonStr(valueDef));
+      }
+    }
+  };
+
+  for (const [key, selectorsDef] of Object.entries(config)) {
+    const dataAttributeKey = DATA_ATTRIBUTE_PREFIX + key;
+
+    let selectors: unknown[];
+    if (typeof selectorsDef === "string") {
+      selectors = [selectorsDef];
+    } else if (Array.isArray(selectorsDef)) {
+      selectors = selectorsDef;
+    } else if (isPlainObject(selectorsDef)) {
+      if (["meta", "default-meta", "filter", "sort"].includes(key)) {
+        for (const [subKey, subSelector] of Object.entries(selectorsDef)) {
+          let subSelectors: unknown[];
+          if (typeof subSelector === "string") {
+            subSelectors = [subSelector];
+          } else if (isPlainObject(subSelector)) {
+            throw new Error("Wrong datatype, use list instead of dict");
+          } else {
+            subSelectors = subSelector as unknown[];
+          }
+          for (const selector of subSelectors) {
+            let sel: string;
+            if (typeof selector === "string") {
+              sel = selector;
+            } else if (isPlainObject(selector)) {
+              sel = Object.keys(selector)[0]!;
+            } else {
+              sel = String(selector);
+            }
+            const elements = $(sel).toArray() as Element[];
+            for (const element of elements) {
+              const skipEmpty = key === "filter";
+              await addMeta(element, key, subKey, selector, skipEmpty);
+            }
+          }
+        }
+      }
+      continue;
+    } else {
+      log.warning(
+        `Unknown selector definition type for '${key} and dict, maybe selectors need to be given as lsit?': ${typeof selectorsDef}. Skipping.`,
+      );
+      continue;
+    }
+
+    for (const subKey of selectors) {
+      let selector: string;
+      if (typeof subKey === "string") {
+        selector = subKey;
+      } else if (isPlainObject(subKey)) {
+        selector = Object.keys(subKey)[0]!;
+      } else {
+        selector = String(subKey);
+      }
+      const elements = $(selector).toArray() as Element[];
+      for (const element of elements) {
+        if (key === "body") {
+          $(element).attr(dataAttributeKey, "");
+        } else if (["ignore", "weight", "index-attrs"].includes(key)) {
+          await addAttr(element, key, subKey);
+        } else {
+          log.warning(`Unhandled '${key}'!`);
+          $(element).attr(key, "");
+        }
+      }
+    }
+  }
+
+  return $.html();
+}
+
+/** Load + preprocess a file, mirroring preprocess_html_file(filepath, config). */
+export async function preprocessHtmlFile(
+  filepath: string,
+  config: IndexConfig,
+): Promise<string> {
+  const html = readFileSync(filepath, "utf-8");
+  const $ = cheerio.load(html, { xml: false });
+  log.info(`Procesing ${filepath}, language ${$("html[lang]").attr("lang") ?? DEFAULT_LANG}`);
+  return preprocessHtml($, config);
+}
+
+/** Parse HTML into a cheerio instance (test/advanced use). */
+export function parseHtml(html: string): cheerio.CheerioAPI {
+  return cheerio.load(html, { xml: false });
+}

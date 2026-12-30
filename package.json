@@ -1,0 +1,51 @@
+{
+  "name": "pagefind-indexer",
+  "version": "0.0.5",
+  "description": "An experimental HTML indexer that generates a Pagefind search index using a external configuration. (TypeScript implementation, mirrors the Python indexer in indexer/.)",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Christian Mahnke",
+    "email": "pagefind@christianmahnke.de"
+  },
+  "homepage": "https://cmahnke.github.io/pagefind-indexer/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cmahnke/pagefind-indexer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cmahnke/pagefind-indexer/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "pagefind-indexer": "./dist/cli-bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"ts/test/*.test.mjs\"",
+    "test:py": "python3 -m pytest tests -q"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,65 @@
+name: Test (Python + TypeScript parity)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install package and test deps
+        run: |
+          python -m pip install --upgrade pip pytest
+          python -m pip install .
+
+      - name: Run Python tests
+        run: python -m pytest tests -q
+
+  typescript-tests:
+    name: TypeScript tests (+ e2e parity)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python (for pagefind binary + e2e oracle run)
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Python package (provides pagefind binary for e2e parity)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build and test TypeScript implementation
+        run: npm test
+
+      - name: Expose bundled pagefind binary to the TS client
+        run: |
+          BIN="$(python -c "from pagefind_bin_extended import get_executable; print(get_executable())")"
+          echo "PAGEFIND_BINARY_PATH=$BIN" >> "$GITHUB_ENV"
+
+      - name: Run e2e parity test (TS vs Python, real binary)
+        run: node --test ts/test/e2e.test.mjs

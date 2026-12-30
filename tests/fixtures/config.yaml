@@ -1,0 +1,45 @@
+files:
+  source: tests/fixtures/site
+  output: tests/fixtures/out
+  include:
+    - '**/*.htm'
+    - '**/*.html'
+  exclude:
+    - 'tags/**'
+    - '404.html'
+content:
+  ignore:
+    - "<meta http-equiv=\"refresh\" content=\"0; url="
+index:
+  body:
+    - .content-container
+  ignore:
+    - header.header
+    - footer.footer: all
+    - script: all
+  weight:
+    - "h1": 7.0
+    - "h2": 6.0
+    - "a[data-wikidata-entity]": 5.0
+  meta:
+    author: 'meta[name="author"]'
+    title:
+      - h1.post-title
+    date:
+      - ".date time": "[datetime]"
+    selector:
+      - "p, h1, h2":
+          function: generate_css_selector
+  sort:
+    date:
+      - ".date time": "[datetime]"
+  filter:
+    section:
+      - body:
+          function: extract
+          args:
+            attribute: "class"
+            pattern: "s/.*section-(.[^ ]*).*/$1/g"
+            ignore_unchanged: "true"
+  index-attrs:
+    a: "[data-wikidata-entity]"

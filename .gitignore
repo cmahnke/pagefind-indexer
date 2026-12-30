@@ -216,3 +216,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dependencies
+node_modules/
+
+# TypeScript build output
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+
+# Pagefind generated output (default output dir)
+pagefind/
+tests/fixtures/out/
