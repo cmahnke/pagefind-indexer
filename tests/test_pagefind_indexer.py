@@ -21,6 +21,7 @@ from indexer.pagefind_indexer import (  # noqa: E402
     generate_css_selector,
     get_redirect_url,
     load_config,
+    normalize_pagefind_config,
     preprocess_html_file,
     sed_style_replace,
 )
@@ -29,6 +30,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"
 EXPECTED = json.loads((FIXTURES / "expected" / "preprocess.json").read_text(encoding="utf-8"))
 EXPECTED_FILES = json.loads((FIXTURES / "expected" / "file-list.json").read_text(encoding="utf-8"))
+EXPECTED_TITLE = json.loads((FIXTURES / "expected" / "preprocess-title.json").read_text(encoding="utf-8"))
+EXPECTED_TITLE_FILES = json.loads((FIXTURES / "expected" / "file-list-title.json").read_text(encoding="utf-8"))
 
 
 def attrs_of(html: str):
@@ -201,3 +204,57 @@ def test_preprocess_matches_oracle(rel):
 def test_preprocess_redirect_page_url():
     soup_html = '<html><head><meta http-equiv="refresh" content="0; url=/target/"></head><body>x</body></html>'
     assert get_redirect_url(soup_html) == "/target/"
+
+
+@pytest.mark.parametrize("rel", sorted(EXPECTED_TITLE.keys()))
+def test_preprocess_title_matches_oracle(rel):
+    config = load_config(str(FIXTURES / "config-title.yaml"))
+    fp = str(FIXTURES / "title-site" / rel)
+    processed = preprocess_html_file(fp, config["index"])
+    expected = EXPECTED_TITLE[rel]
+    assert attrs_of(processed) == expected["elements"]
+    assert get_redirect_url(processed) == expected["redirect_url"]
+    titles = [e["attrs"].get("data-pagefind-title") for e in expected["elements"]]
+    assert any(titles)
+    assert url_of(rel) == expected["url"]
+
+
+def url_of(rel):
+    url = "/" + rel
+    if url.endswith("/index.html"):
+        url = url[: -len("index.html")]
+    return url
+
+
+def test_file_list_title_matches_oracle():
+    config = load_config(str(FIXTURES / "config-title.yaml"))
+    files_cfg = config["files"]
+    result = create_file_list(
+        files_cfg["source"], files_cfg["include"],
+        files_cfg.get("exclude"), config["content"]["ignore"],
+    )
+    assert sorted(result.keys()) == EXPECTED_TITLE_FILES
+
+
+def test_normalize_pagefind_config_absent_and_invalid():
+    assert normalize_pagefind_config(None) == {}
+    assert normalize_pagefind_config("bogus") == {}
+    assert normalize_pagefind_config({"max_fragments": 1, "keep_index_url": True}) == {
+        "max_fragments": 1, "keep_index_url": True,
+    }
+    # output_path is owned by files.output; unknown keys dropped.
+    assert normalize_pagefind_config({"output_path": "x", "nope": 1, "verbose": True}) == {"verbose": True}
+
+
+def test_title_forms(tmp_path):
+    f = tmp_path / "p.html"
+    f.write_text(
+        '<html lang="en"><body><main><section id="install"><h2>Install</h2><p>Text</p></section>'
+        '<div class="chapter" data-title="Chapter One"><p>More</p></div></main></body></html>',
+        encoding="utf-8",
+    )
+    out = preprocess_html_file(str(f), {
+        "title": ["section", {"div.chapter": "[data-title]"}],
+    })
+    assert 'data-pagefind-title="Chapter One"' in out
+    assert 'data-pagefind-title="InstallText"' in out

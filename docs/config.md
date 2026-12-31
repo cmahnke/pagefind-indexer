@@ -8,13 +8,14 @@ The configuration file can be written in **YAML** or **JSON**. The examples belo
 
 ## Top-Level Structure
 
-The configuration file consists of three main sections:
+The configuration file consists of four main sections:
 
 | Section | Description |
 | :--- | :--- |
 | `files` | Defines source directories, output paths, and file inclusion/exclusion patterns. |
 | `content` | Defines rules to exclude files based on their raw text content (e.g., redirect pages). |
 | `index` | The core mapping of CSS selectors to Pagefind attributes (`meta`, `filter`, `weight`, etc.) and enrichment functions. |
+| `pagefind` | (Optional) Pagefind service options passed through to the Pagefind binary (e.g. `max_fragments`, `keep_index_url`). See [The `pagefind` Section](#the-pagefind-section-optional). |
 
 ---
 
@@ -66,6 +67,7 @@ These keys configure how Pagefind weights and structures the document body.
 | `ignore` | `data-pagefind-ignore` | List of Strings/Dicts | Elements to exclude from indexing. Use `"all"` to ignore the element and its children. |
 | `weight` | `data-pagefind-weight` | List of Dicts | Assigns a numerical weight to elements (e.g., Headings). |
 | `index-attrs`| `data-pagefind-index-attrs`| List of Dicts | Tells Pagefind to index specific HTML attributes alongside text. |
+| `title` | `data-pagefind-title` | List of Strings/Dicts | Explicit sub-result titles (Pagefind 1.6.0). The attribute value becomes the sub-result title; the element's `id` becomes the URL fragment. See below. |
 
 **Example:**
 ```yaml
@@ -103,6 +105,63 @@ index:
     date:
       - ".date time": "[datetime]"
 ```
+
+### Explicit Sub-Result Titles
+
+Pagefind splits a page into multiple search results at headings with an
+`id`. In Pagefind 1.6.0 any element with both an `id` and a
+`data-pagefind-title` attribute also defines a sub-result, using the
+attribute value as its title. The `title` key generates that attribute
+from selectors, using the same selector-definition forms as `meta`/`filter`:
+
+```yaml
+index:
+  title:
+    - section                                  # plain string: element text
+    - "div.chapter": "[data-title]"            # dict: attribute value
+    - "div.chapter-alt":
+        function: extract
+        args:
+          attribute: "id"
+          pattern: "s/chapter-(.*)/$1/g"       # dict function: computed value
+```
+
+* Elements without an `id` still get the attribute (Pagefind only uses it
+  as a sub-result anchor when an `id` is present).
+* A config value overwrites a hand-authored `data-pagefind-title` on the
+  same element, except that empty/`null` function results are skipped.
+* Headings with `id` attributes need no configuration — Pagefind anchors
+  on them automatically. Hand-authored `data-pagefind-title` attributes
+  in source HTML pass through untouched when this key is absent.
+
+---
+
+## The `pagefind` Section (Optional)
+
+Pagefind service options forwarded to the Pagefind binary (the
+`pagefind.index.IndexConfig` / `--max-fragments` etc. set). The section is
+optional; when absent the indexer behaves exactly as before. Unknown keys
+are warned about and ignored.
+
+```yaml
+pagefind:
+  max_fragments: 1000        # Bundle fragments per language (hosting file limits)
+  keep_index_url: true       # Keep /index.html suffix in result URLs
+  root_selector: ".content-container"
+  exclude_selectors: ["#nav", ".cookie-banner"]
+  force_language: en
+  include_characters: "<>"
+  verbose: false
+  write_playground: false
+  logfile: null
+```
+
+* **`max_fragments`** (Integer): maximum fragment files per language;
+  extra fragments are bundled into shared files.
+* **`keep_index_url`** (Boolean, default `false`): by default result URLs
+  strip a trailing `index.html` (`/post/`). With `true`, URLs keep the
+  suffix (`/post/index.html`) and the indexer's own stripping is disabled.
+* **`output_path`** is *not* accepted here — use `files.output` (or `-o`).
 
 ---
 

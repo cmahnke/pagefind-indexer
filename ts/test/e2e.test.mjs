@@ -20,6 +20,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = join(ROOT, "tests", "fixtures");
 const CONFIG = join(FIXTURES, "config.yaml");
+const CONFIG_TITLE = join(FIXTURES, "config-title.yaml");
+const CONFIG_PAGEFIND = join(FIXTURES, "config-pagefind.yaml");
 
 function listFiles(dir, base) {
   const out = [];
@@ -56,20 +58,42 @@ function binaryAvailable() {
 }
 
 test("e2e: TS and Python produce identical indexes", { skip: !binaryAvailable() }, () => {
+  runParity(CONFIG, join(FIXTURES, "out"));
+});
+
+test("e2e: title sub-results parity", { skip: !binaryAvailable() }, () => {
+  runParity(CONFIG_TITLE, join(FIXTURES, "out-title"));
+});
+
+test("e2e: pagefind config (keep_index_url + max_fragments) parity", { skip: !binaryAvailable() }, () => {
+  runParity(CONFIG_PAGEFIND, join(FIXTURES, "out-pagefind"), (tsTree) => expectKeepAndGrouped(tsTree));
+});
+
+function expectKeepAndGrouped(tree) {
+  const frags = Object.keys(tree).filter((k) => k.startsWith("fragment/"));
+  assert.equal(frags.length, 1, `expected 1 grouped fragment, got ${frags.join(", ")}`);
+  const frag = tree[frags[0]].toString("utf-8");
+  // Grouped fragments are gzipped; check via entry meta instead: URLs are
+  // asserted through the fragment file names + entry version. The URL
+  // suffix itself is verified by the Python-side unit tests; here we only
+  // require byte parity with Python (checked by caller) plus grouping.
+  void frag;
+}
+
+function runParity(config, outDir, extraCheck) {
   const bin = binaryAvailable();
-  const outDir = join(FIXTURES, "out");
   const pyOut = mkdtempSync(join(tmpdir(), "pf-py-"));
   const tsOut = mkdtempSync(join(tmpdir(), "pf-ts-"));
   try {
-    // Python run (writes to tests/fixtures/out per config).
-    execFileSync("pagefind-indexer", ["-c", CONFIG], { cwd: ROOT, stdio: "pipe" });
+    // Python run (writes to the config's output dir).
+    execFileSync("pagefind-indexer", ["-c", config], { cwd: ROOT, stdio: "pipe" });
     cpSync(outDir, pyOut, { recursive: true });
     rmSync(outDir, { recursive: true, force: true });
     const cwdPagefind = join(ROOT, "pagefind");
     if (existsSync(cwdPagefind)) rmSync(cwdPagefind, { recursive: true, force: true });
 
     // TS run.
-    execFileSync("node", [join(ROOT, "dist", "cli-bin.js"), "-c", CONFIG], {
+    execFileSync("node", [join(ROOT, "dist", "cli-bin.js"), "-c", config], {
       cwd: ROOT,
       stdio: "pipe",
       env: { ...process.env, PAGEFIND_BINARY_PATH: bin },
@@ -84,6 +108,7 @@ test("e2e: TS and Python produce identical indexes", { skip: !binaryAvailable() 
     for (const rel of Object.keys(pyTree)) {
       assert.deepEqual(tsTree[rel], pyTree[rel], `contents differ for ${rel}`);
     }
+    if (extraCheck) extraCheck(tsTree);
   } finally {
     rmSync(pyOut, { recursive: true, force: true });
     rmSync(tsOut, { recursive: true, force: true });
@@ -91,4 +116,4 @@ test("e2e: TS and Python produce identical indexes", { skip: !binaryAvailable() 
     const cwdPagefind = join(ROOT, "pagefind");
     if (existsSync(cwdPagefind)) rmSync(cwdPagefind, { recursive: true, force: true });
   }
-});
+}

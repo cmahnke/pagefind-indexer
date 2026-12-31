@@ -1,6 +1,6 @@
 export { main, indexPages, parseArgs } from "./cli.js";
 export type { CliArgs, Page } from "./cli.js";
-export { loadConfig } from "./config.js";
+export { loadConfig, normalizePagefindConfig, PAGEFIND_CONFIG_KEYS } from "./config.js";
 export { createFileList, purePathMatch, purePathFullMatch } from "./files.js";
 export { log, setLogLevel, getExecutable } from "./log.js";
 export {

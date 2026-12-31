@@ -478,6 +478,65 @@ export async function preprocessHtml(
     }
   };
 
+  const addTitle = async (
+    el: Element,
+    fieldDef: unknown,
+  ): Promise<void> => {
+    // Explicit sub-result titles (Pagefind 1.6.0): sets data-pagefind-title
+    // to the extracted value. Mirrors Python add_title() exactly.
+    const target = DATA_ATTRIBUTE_PREFIX + "title";
+    if (typeof fieldDef === "string") {
+      $(el).attr(target, $(el).text());
+    } else if (isPlainObject(fieldDef)) {
+      const valueDef = Object.values(fieldDef)[0];
+      if (isPlainObject(valueDef)) {
+        if ("function" in valueDef) {
+          let result: string | null | undefined;
+          try {
+            const fnName = String(valueDef.function);
+            if ("args" in valueDef) {
+              const expanded = expandArgs(valueDef.args, ctx);
+              if (isPlainObject(expanded)) {
+                result = await callFunction(fnName, adaptNode($, el), [], expanded);
+              } else if (Array.isArray(expanded)) {
+                result = await callFunction(fnName, adaptNode($, el), expanded, null);
+              } else {
+                result = await callFunction(fnName, adaptNode($, el), [expanded], null);
+              }
+            } else {
+              result = await callFunction(fnName, adaptNode($, el), [], null);
+            }
+          } catch (e) {
+            log.error(
+              `Error calling enrichment function '${String(valueDef.function)}' for title on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+            );
+            return;
+          }
+          if (result === null || result === undefined || result === "") {
+            return;
+          }
+          $(el).attr(target, String(result));
+        } else {
+          log.warning(`Unsupported dict value definition ${JSON.stringify(valueDef)} `);
+        }
+      } else if (
+        typeof valueDef === "string" &&
+        valueDef.startsWith("[") &&
+        valueDef.endsWith("]")
+      ) {
+        const attrName = valueDef.slice(1, -1);
+        const v = $(el).attr(attrName);
+        if (v !== undefined) {
+          $(el).attr(target, attrName === "class" ? v.split(/\s+/).filter(Boolean).join(" ") : v);
+        } else {
+          log.warning(`Attribute ${attrName} not set on ${el.tagName.toLowerCase()}`);
+        }
+      } else {
+        $(el).attr(target, pythonStr(valueDef));
+      }
+    }
+  };
+
   for (const [key, selectorsDef] of Object.entries(config)) {
     const dataAttributeKey = DATA_ATTRIBUTE_PREFIX + key;
 
@@ -535,6 +594,8 @@ export async function preprocessHtml(
       for (const element of elements) {
         if (key === "body") {
           $(element).attr(dataAttributeKey, "");
+        } else if (key === "title") {
+          await addTitle(element, subKey);
         } else if (["ignore", "weight", "index-attrs"].includes(key)) {
           await addAttr(element, key, subKey);
         } else {

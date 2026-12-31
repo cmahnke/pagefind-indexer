@@ -10,3 +10,5 @@ While most configuration lives in the YAML/JSON file, the script accepts the fol
 | `-o, --output` | Output directory (Overrides `files.output`). | `<source>/pagefind` |
 | `-l, --limit` | **Max Wikidata API requests per second.** Prevents IP bans. | `1` |
 | `-d, --debug` | Enables verbose DEBUG logging. | `False` |
+
+Pagefind service options (`max_fragments`, `keep_index_url`, …) are set via the config file's `pagefind:` section, not CLI flags — see the [Configuration Guide](./config.md#the-pagefind-section-optional).

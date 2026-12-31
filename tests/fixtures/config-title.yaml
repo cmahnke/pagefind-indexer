@@ -1,0 +1,26 @@
+files:
+  source: tests/fixtures/title-site
+  output: tests/fixtures/out-title
+  include:
+    - '**/*.htm'
+    - '**/*.html'
+    - '*.html'
+content:
+  ignore:
+    - "DO_NOT_MATCH_ANYTHING"
+index:
+  body:
+    - .content-container
+  weight:
+    - "h1": 7.0
+  meta:
+    title:
+      - h1.post-title
+  title:
+    - section
+    - "div.chapter": "[data-title]"
+    - "div.chapter-alt":
+        function: extract
+        args:
+          attribute: "id"
+          pattern: "s/chapter-(.*)/$1/g"

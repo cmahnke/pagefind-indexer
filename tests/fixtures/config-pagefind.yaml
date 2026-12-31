@@ -1,0 +1,19 @@
+files:
+  source: tests/fixtures/pagefind-site
+  output: tests/fixtures/out-pagefind
+  include:
+    - '**/*.htm'
+    - '**/*.html'
+    - '*.html'
+content:
+  ignore:
+    - "DO_NOT_MATCH_ANYTHING"
+pagefind:
+  keep_index_url: true
+  max_fragments: 1
+index:
+  body:
+    - .content-container
+  meta:
+    title:
+      - h1.post-title

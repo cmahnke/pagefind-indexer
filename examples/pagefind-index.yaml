@@ -31,10 +31,18 @@ files:
 content:
   ignore:
     - "<meta http-equiv=\"refresh\" content=\"0; url="
+# Optional Pagefind service options (forwarded to the Pagefind binary).
+#pagefind:
+#  max_fragments: 1000
+#  keep_index_url: true
 index:
 # Tagging attributes
   body:
     - .content-container
+  # Explicit sub-result titles (Pagefind 1.6.0): elements with an id become
+  # sub-results titled by data-pagefind-title. Uncomment to enable:
+  #title:
+  #  - section
   ignore:
     - header.header
     - footer.footer: all

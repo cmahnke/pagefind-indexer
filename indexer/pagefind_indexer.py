@@ -21,6 +21,20 @@ log = logging.getLogger(__name__)
 default_include = ["**/*.htm", "**/*.html"]
 data_attribute_prefix = "data-pagefind-"
 DEFAULT_LANG = "de"
+# Pagefind service config keys accepted in the top-level `pagefind:` section
+# (pagefind.index.IndexConfig in 1.6.0). `output_path` is intentionally
+# excluded: the output directory is controlled by `files.output` / -o.
+PAGEFIND_CONFIG_KEYS = {
+    "root_selector",
+    "exclude_selectors",
+    "force_language",
+    "verbose",
+    "logfile",
+    "keep_index_url",
+    "write_playground",
+    "include_characters",
+    "max_fragments",
+}
 WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"
 WIKIDATA_HEADERS = {
     "Accept": "application/sparql-results+json",
@@ -354,6 +368,32 @@ def load_config(config_file):
         print(f"Error parsing configuration file '{config_file}': {e}")
         return
 
+def normalize_pagefind_config(raw):
+    """
+    Validate the optional top-level `pagefind:` section and return a
+    PagefindIndex config dict (possibly empty). Unknown keys are warned
+    about and dropped; `output_path` is rejected with a warning because
+    the output directory is owned by `files.output` / -o. Absent section
+    (old configs) yields {} — identical behaviour to before.
+    """
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        # NOTE: `type` is shadowed by the Wikidata enrichment function in
+        # this module; use the class name directly instead of type(raw).
+        log.warning(f"Ignoring 'pagefind' config section of unexpected type {raw.__class__.__name__}, expected a mapping")
+        return {}
+    normalized = {}
+    for key, value in raw.items():
+        if key == "output_path":
+            log.warning("Ignoring 'pagefind.output_path': use 'files.output' (or -o) to control the output directory")
+            continue
+        if key not in PAGEFIND_CONFIG_KEYS:
+            log.warning(f"Ignoring unknown 'pagefind' config key '{key}'")
+            continue
+        normalized[key] = value
+    return normalized
+
 def create_file_list(source_dir, include, exclude = None, ignore = None):
     patterns = []
     if ignore is not None:
@@ -484,6 +524,56 @@ def preprocess_html_file(filepath, config):
             element[data_attribute_prefix + attr] = attr_val
 
 
+    def add_title(element, field_def, ctx=None):
+        # Explicit sub-result titles (Pagefind 1.6.0): sets
+        # data-pagefind-title to the extracted value. Pagefind uses the
+        # element's id as the sub-result URL fragment; elements without an
+        # id still get the attribute (harmless, matches Pagefind contract).
+        # Selector-def syntax mirrors meta/filter: plain string = text,
+        # {"sel": "[attr]"} = attribute value, {"sel": {function...}} =
+        # enrichment function result. Config value wins over a pre-existing
+        # attribute (like body/weight); empty/None function results are
+        # skipped so they don't clobber hand-authored titles.
+        target = data_attribute_prefix + "title"
+        if isinstance(field_def, str):
+            element[target] = element.text
+        elif isinstance(field_def, dict):
+            value_def = list(field_def.values())[0]
+            if isinstance(value_def, dict):
+                if "function" in value_def:
+                    try:
+                        if "args" in value_def:
+                            if ctx is not None:
+                                args = expand_args(value_def["args"], ctx)
+                            else:
+                                args = value_def["args"]
+                            if "args" in value_def and isinstance(args, dict):
+                                result = globals()[value_def["function"]](element, **args)
+                            elif "args" in value_def and isinstance(args, list):
+                                result = globals()[value_def["function"]](element, *args)
+                            else:
+                                result = globals()[value_def["function"]](element, args)
+                        else:
+                            result = globals()[value_def["function"]](element)
+                    except Exception as e:
+                        log.error(f"Error calling enrichment function '{value_def['function']}' for title on element '{element.name}': {e}")
+                        return
+                    if result is None or result == "":
+                        return
+                    element[target] = result
+                else:
+                    log.warning(f"Unsupported dict value definition {value_def} ")
+            elif isinstance(value_def, str) and value_def.startswith("[") and value_def.endswith("]"):
+                attr_name = value_def[1:-1]
+                if element.has_attr(attr_name):
+                    v = element[attr_name]
+                    element[target] = " ".join(v) if isinstance(v, list) else v
+                else:
+                    log.warning(f"Attribute {attr_name} not set on {element.name}")
+            else:
+                element[target] = str(value_def)
+
+
     with open(filepath, 'r', encoding='utf-8') as f:
         soup = BeautifulSoup(f, 'html.parser')
     #if logging.DEBUG >= log.level:
@@ -545,6 +635,8 @@ def preprocess_html_file(filepath, config):
                 for element in elements:
                     if key == "body":
                         element[data_attribute_key] = ""
+                    elif key == "title":
+                        add_title(element, sub_key, {"lang": lang})
                     elif key in ["ignore", "weight", "index-attrs"]:
                         add_attr(element, key, sub_key)
                     else:
@@ -559,8 +651,11 @@ def preprocess_html_file(filepath, config):
     log.debug(f"HTML after processing:\n{modified_html_content}")
     return modified_html_content
 
-async def index(contents, output_dir, url_handling = "default"):
-    async with PagefindIndex() as index:
+async def index(contents, output_dir, url_handling = "default", pagefind_config = None):
+    # keep_index_url=true keeps the /index.html suffix in result URLs; the
+    # default (absent/false) preserves the historical stripping below.
+    keep_index_url = bool((pagefind_config or {}).get("keep_index_url"))
+    async with PagefindIndex(config=pagefind_config or None) as index:
         processed_files_count = 0
         for page in contents:
             relative_path = page.relative_path
@@ -576,8 +671,9 @@ async def index(contents, output_dir, url_handling = "default"):
                 else:
                     log.debug(f"No meta refresh URL found for {relative_path}, using default '{url}'")
             # Use the canonical form of internal URLs, GitHub Pages (and most servers)
-            # serve 'index.html' files without the file name
-            if url.endswith("/index.html"):
+            # serve 'index.html' files without the file name. Skipped when
+            # pagefind.keep_index_url is true (Pagefind then keeps the suffix itself).
+            if not keep_index_url and url.endswith("/index.html"):
                 url = url[:-len("index.html")]
 
             try:
@@ -646,6 +742,8 @@ def main():
         log.warning(f"Unknown url_handling option '{url_handling}', falling back to 'default'")
         url_handling = "default"
 
+    pagefind_config = normalize_pagefind_config(config.get("pagefind"))
+
     global session
     session = LimiterSession(per_second=args.limit)
 
@@ -662,7 +760,7 @@ def main():
             pages.append(Page(relative_path, filepath, preprocess_html_file(filepath, index_config)))
         except Exception as e:
             log.error(f"Error preprocessing file {filepath}: {e}")
-    asyncio.run(index(pages, output_dir, url_handling))
+    asyncio.run(index(pages, output_dir, url_handling, pagefind_config))
 
 if __name__ == "__main__":
     try:

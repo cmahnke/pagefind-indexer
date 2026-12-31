@@ -14,6 +14,7 @@ import {
   generateCssSelector,
   getRedirectUrl,
   loadConfig,
+  normalizePagefindConfig,
   parseHtml,
   preprocessHtmlFile,
   sedStyleReplace,
@@ -25,7 +26,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = join(ROOT, "tests", "fixtures");
 const EXPECTED = JSON.parse(readFileSync(join(FIXTURES, "expected", "preprocess.json"), "utf-8"));
 const EXPECTED_FILES = JSON.parse(readFileSync(join(FIXTURES, "expected", "file-list.json"), "utf-8"));
+const EXPECTED_TITLE = JSON.parse(readFileSync(join(FIXTURES, "expected", "preprocess-title.json"), "utf-8"));
+const EXPECTED_TITLE_FILES = JSON.parse(readFileSync(join(FIXTURES, "expected", "file-list-title.json"), "utf-8"));
 const CONFIG = loadConfig(join(FIXTURES, "config.yaml"));
+const CONFIG_TITLE = loadConfig(join(FIXTURES, "config-title.yaml"));
 
 function attrsOf(html) {
   const $ = parseHtml(html);
@@ -187,14 +191,53 @@ test("loadConfig errors", () => {
 
 // ---------------------------------------------------------------- parity
 
+function urlOf(rel) {
+  let url = "/" + rel;
+  if (url.endsWith("/index.html")) url = url.slice(0, url.length - "index.html".length);
+  return url;
+}
+
 for (const rel of Object.keys(EXPECTED).sort()) {
   test(`preprocess parity: ${rel}`, async () => {
     const processed = await preprocessHtmlFile(join(FIXTURES, "site", rel), CONFIG.index);
     const expected = EXPECTED[rel];
     assert.deepEqual(attrsOf(processed), expected.elements);
     assert.equal(getRedirectUrl(processed), expected.redirect_url);
-    let url = "/" + rel;
-    if (url.endsWith("/index.html")) url = url.slice(0, url.length - "index.html".length);
-    assert.equal(url, expected.url);
+    assert.equal(urlOf(rel), expected.url);
   });
 }
+
+for (const rel of Object.keys(EXPECTED_TITLE).sort()) {
+  test(`preprocess title parity: ${rel}`, async () => {
+    const processed = await preprocessHtmlFile(join(FIXTURES, "title-site", rel), CONFIG_TITLE.index);
+    const expected = EXPECTED_TITLE[rel];
+    assert.deepEqual(attrsOf(processed), expected.elements);
+    assert.equal(getRedirectUrl(processed), expected.redirect_url);
+    assert.equal(urlOf(rel), expected.url);
+  });
+}
+
+test("file list title matches oracle", () => {
+  const filesCfg = CONFIG_TITLE.files;
+  const resolved = createFileList(
+    join(ROOT, filesCfg.source),
+    filesCfg.include,
+    filesCfg.exclude ?? null,
+    CONFIG_TITLE.content.ignore,
+  );
+  assert.deepEqual(Object.keys(resolved).sort(), EXPECTED_TITLE_FILES);
+});
+
+test("normalizePagefindConfig absent and invalid", () => {
+  assert.deepEqual(normalizePagefindConfig(undefined), {});
+  assert.deepEqual(normalizePagefindConfig(null), {});
+  assert.deepEqual(normalizePagefindConfig("bogus"), {});
+  assert.deepEqual(
+    normalizePagefindConfig({ max_fragments: 1, keep_index_url: true }),
+    { max_fragments: 1, keep_index_url: true },
+  );
+  assert.deepEqual(
+    normalizePagefindConfig({ output_path: "x", nope: 1, verbose: true }),
+    { verbose: true },
+  );
+});

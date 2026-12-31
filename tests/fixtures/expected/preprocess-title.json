@@ -1,0 +1,88 @@
+{
+  "index.html": {
+    "elements": [
+      {
+        "attrs": {
+          "data-pagefind-body": ""
+        },
+        "class": "content-container",
+        "id": null,
+        "tag": "div"
+      },
+      {
+        "attrs": {
+          "data-pagefind-meta": "title",
+          "data-pagefind-weight": "7.0"
+        },
+        "class": "post-title",
+        "id": null,
+        "tag": "h1"
+      },
+      {
+        "attrs": {
+          "data-pagefind-title": "InstallRun the installer to get started with the guide."
+        },
+        "class": null,
+        "id": "install",
+        "tag": "section"
+      },
+      {
+        "attrs": {
+          "data-pagefind-title": "UsageUsage details and configuration options."
+        },
+        "class": null,
+        "id": "usage",
+        "tag": "section"
+      },
+      {
+        "attrs": {
+          "data-pagefind-title": "Chapter One"
+        },
+        "class": "chapter",
+        "id": "chapter-one",
+        "tag": "div"
+      },
+      {
+        "attrs": {
+          "data-pagefind-title": "two"
+        },
+        "class": "chapter-alt",
+        "id": "chapter-two",
+        "tag": "div"
+      }
+    ],
+    "redirect_url": null,
+    "url": "/"
+  },
+  "sub/index.html": {
+    "elements": [
+      {
+        "attrs": {
+          "data-pagefind-body": ""
+        },
+        "class": "content-container",
+        "id": null,
+        "tag": "div"
+      },
+      {
+        "attrs": {
+          "data-pagefind-meta": "title",
+          "data-pagefind-weight": "7.0"
+        },
+        "class": "post-title",
+        "id": null,
+        "tag": "h1"
+      },
+      {
+        "attrs": {
+          "data-pagefind-title": "DetailsNested details content."
+        },
+        "class": null,
+        "id": "details",
+        "tag": "section"
+      }
+    ],
+    "redirect_url": null,
+    "url": "/sub/"
+  }
+}

@@ -1,11 +1,11 @@
 import { join } from "node:path";
 import { log, setLogLevel } from "./log.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, normalizePagefindConfig } from "./config.js";
 import { createFileList } from "./files.js";
 import { getRedirectUrl, preprocessHtmlFile } from "./preprocessor.js";
 import { PagefindIndex } from "./service.js";
 import { setRateLimit } from "./wikidata.js";
-import type { IndexerConfig } from "./types.js";
+import type { IndexerConfig, PagefindIndexConfig } from "./types.js";
 
 export const DEFAULT_INCLUDE = ["**/*.htm", "**/*.html"];
 
@@ -23,8 +23,14 @@ export async function indexPages(
   pages: Page[],
   outputDir: string,
   urlHandling = "default",
+  pagefindConfig: PagefindIndexConfig | null = null,
 ): Promise<void> {
-  const idx = await PagefindIndex.open();
+  // keep_index_url=true keeps the /index.html suffix in result URLs; the
+  // default (absent/false) preserves the historical stripping below.
+  const keepIndexUrl = Boolean(pagefindConfig?.keep_index_url);
+  const idx = await PagefindIndex.open(
+    pagefindConfig && Object.keys(pagefindConfig).length > 0 ? pagefindConfig : null,
+  );
   let failed = false;
   try {
     let processed = 0;
@@ -43,7 +49,10 @@ export async function indexPages(
           log.debug(`No meta refresh URL found for ${relativePath}, using default '${url}'`);
         }
       }
-      if (url.endsWith("/index.html")) {
+      // Use the canonical form of internal URLs, GitHub Pages (and most
+      // servers) serve 'index.html' files without the file name. Skipped
+      // when pagefind.keep_index_url is true.
+      if (!keepIndexUrl && url.endsWith("/index.html")) {
         url = url.slice(0, url.length - "index.html".length);
       }
 
@@ -220,6 +229,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     urlHandling = "default";
   }
 
+  const pagefindConfig = normalizePagefindConfig(
+    (config as Record<string, unknown>).pagefind,
+  );
+
   setRateLimit(args.limit);
 
   log.info(`Starting Pagefind indexing for '${sourceDir}'...`);
@@ -242,5 +255,5 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
       log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
     }
   }
-  await indexPages(pages, outputDir!, urlHandling);
+  await indexPages(pages, outputDir!, urlHandling, pagefindConfig);
 }

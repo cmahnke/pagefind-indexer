@@ -39,6 +39,7 @@ export interface IndexerConfig {
     [key: string]: unknown;
   };
   index?: IndexConfig;
+  pagefind?: PagefindIndexConfig;
   url_handling?: string;
   [key: string]: unknown;
 }
