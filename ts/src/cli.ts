@@ -102,6 +102,25 @@ export interface ResolvedIndex {
   indexConfig: Record<string, unknown>;
 }
 
+/** Mirror of Python _require_mapping(): section must be a non-null,
+ *  non-array object. Throws ConfigError with the same message. */
+export function requireMapping(value: unknown, label: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ConfigError(`'${label}:' section must be a mapping`);
+  }
+  return value as Record<string, unknown>;
+}
+
+/** Mirror of Python _path_value(): null/undefined = absent; non-string or
+ *  empty/whitespace-only rejected with ConfigError (same message). */
+export function pathValue(value: unknown, label: string): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new ConfigError(`'${label}' must be a non-empty string path`);
+  }
+  return value;
+}
+
 /**
  * Mirror of Python resolve_index(). Precedence: CLI flag >
  * files.source/files.output > default (<source>/pagefind). applyCli=false
@@ -117,36 +136,38 @@ export function resolveIndex(
   if (!config || !("files" in config) || config.files === undefined) {
     throw new ConfigError("No file section in config!");
   }
-  const filesCfg = config.files;
+  const filesCfg = requireMapping(config.files, "files") as IndexerConfig["files"] & Record<string, unknown>;
 
   let sourceDir: string | undefined;
   if (applyCli && cliSource !== undefined) {
-    sourceDir = String(cliSource);
-  } else if (filesCfg.source !== undefined) {
-    sourceDir = String(filesCfg.source);
+    sourceDir = pathValue(cliSource, "source (-s/--source)");
+  } else {
+    sourceDir = pathValue(filesCfg.source, "files.source");
   }
   if (sourceDir === undefined) {
     throw new ConfigError("No source directory configured (set files.source or -s/--source)");
   }
 
-  let outputDir: string;
+  let outputDir: string | undefined;
   if (applyCli && cliOutput !== undefined) {
-    outputDir = String(cliOutput);
-  } else if (filesCfg.output !== undefined) {
-    outputDir = String(filesCfg.output);
+    outputDir = pathValue(cliOutput, "output (-o/--output)");
   } else {
+    outputDir = pathValue(filesCfg.output, "files.output");
+  }
+  if (outputDir === undefined) {
     outputDir = join(sourceDir, "pagefind");
   }
 
   const include = (filesCfg.include as string[] | undefined) ?? [...DEFAULT_INCLUDE];
   const exclude = (filesCfg.exclude as string[] | undefined) ?? null;
 
-  const contentSection = (config as Record<string, unknown>).content as Record<string, unknown> | undefined;
+  const contentSection = (config as Record<string, unknown>).content;
   if (contentSection === undefined) {
     // Mirror Python KeyError("content") — see resolve_index() note.
     throw new Error("'content'");
   }
-  const ignore = ("ignore" in contentSection ? (contentSection.ignore as string | string[]) : null);
+  const contentCfg = requireMapping(contentSection, "content");
+  const ignore = ("ignore" in contentCfg ? (contentCfg.ignore as string | string[]) : null);
 
   let urlHandling = (config.url_handling as string | undefined) ?? "default";
   if (urlHandling !== "default" && urlHandling !== "redirect") {
@@ -157,6 +178,7 @@ export function resolveIndex(
   if (!("index" in config) || config.index === undefined) {
     throw new ConfigError("No index section in config!");
   }
+  const indexConfig = requireMapping(config.index, "index");
 
   return {
     sourceDir,
@@ -166,7 +188,7 @@ export function resolveIndex(
     ignore,
     urlHandling,
     pagefindConfig: normalizePagefindConfig((config as Record<string, unknown>).pagefind),
-    indexConfig: config.index as Record<string, unknown>,
+    indexConfig,
   };
 }
 
@@ -281,6 +303,22 @@ options:
   return { source, config: config!, output, index, limit, debug };
 }
 
+/** Mirror of Python _is_path_inside(): normalized prefix check. */
+export function isPathInside(child: string, parent: string): boolean {
+  const norm = (p: string): string => {
+    const parts = p.split(/[\\/]+/).filter((s) => s !== "" && s !== ".");
+    const out: string[] = [];
+    for (const s of parts) {
+      if (s === "..") out.pop();
+      else out.push(s);
+    }
+    return out.join("/");
+  };
+  const c = norm(child);
+  const par = norm(parent);
+  return c === par || c.startsWith(par + "/");
+}
+
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const args = parseArgs(argv);
 
@@ -307,35 +345,57 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
 
   setRateLimit(args.limit);
 
-  // Duplicate output warning across the selected indexes.
-  const seenOutputs = new Map<string, string>();
-  for (const { name, config } of selected) {
-    const filesOut = config.files?.output;
-    if (filesOut !== undefined) {
-      const prev = seenOutputs.get(filesOut);
-      if (prev !== undefined) {
+  // Resolve every selected index up front (mirror of Python run()):
+  // structural errors abort before any output is written; per-index
+  // build failures below still continue with the remaining indexes.
+  const resolvedByName: Array<{ name: string; resolved: ResolvedIndex }> = [];
+  try {
+    for (let pos = 0; pos < selected.length; pos++) {
+      const entry = selected[pos]!;
+      const isFirst = pos === 0;
+      if (!isFirst && (args.output !== undefined || args.source !== undefined)) {
         log.warning(
-          `Indexes '${prev}' and '${name}' share output directory '${filesOut}'; the later build will overwrite the earlier one`,
+          `CLI -o/-s apply to the first selected index ('${selected[0]!.name}') only; index '${entry.name}' uses its configured paths`,
         );
-      } else {
-        seenOutputs.set(filesOut, name);
       }
+      const resolved = resolveIndex(entry.config, args.source, args.output, isFirst);
+      resolvedByName.push({ name: entry.name, resolved });
+    }
+  } catch (e) {
+    if (e instanceof ConfigError || (e instanceof Error && e.message === "'content'")) {
+      throw new Error(e.message, { cause: e });
+    }
+    throw e;
+  }
+
+  // Duplicate *resolved* output warning.
+  const seenOutputs = new Map<string, string>();
+  for (const { name, resolved } of resolvedByName) {
+    const out = resolved.outputDir;
+    const prev = seenOutputs.get(out);
+    if (prev !== undefined) {
+      log.warning(
+        `Indexes '${prev}' and '${name}' share output directory '${out}'; the later build will overwrite the earlier one`,
+      );
+    } else {
+      seenOutputs.set(out, name);
     }
   }
 
   const built: string[] = [];
   const failed: string[] = [];
 
-  for (let pos = 0; pos < selected.length; pos++) {
-    const { name, config } = selected[pos]!;
-    const isFirst = pos === 0;
-    if (!isFirst && (args.output !== undefined || args.source !== undefined)) {
+  for (const { name, resolved } of resolvedByName) {
+    // Warn-only: playground HTML under source may be self-indexed later.
+    if (
+      resolved.pagefindConfig?.write_playground &&
+      isPathInside(resolved.outputDir, resolved.sourceDir)
+    ) {
       log.warning(
-        `CLI -o/-s apply to the first selected index ('${selected[0]!.name}') only; index '${name}' uses its configured paths`,
+        `[${name}] Output directory '${resolved.outputDir}' is inside source '${resolved.sourceDir}' with write_playground enabled; playground HTML may be indexed on a later run`,
       );
     }
     try {
-      const resolved = resolveIndex(config, args.source, args.output, isFirst);
       log.info(`[${name}] Starting Pagefind indexing for '${resolved.sourceDir}'...`);
       log.info(`[${name}] Output directory: '${resolved.outputDir}'`);
       log.info(`Using configuration from: '${args.config}'`);

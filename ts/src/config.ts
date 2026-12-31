@@ -1,4 +1,4 @@
-import { load, loadAll } from "js-yaml";
+import { loadAll } from "js-yaml";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { log, printErr } from "./log.js";

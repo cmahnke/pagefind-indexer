@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from indexer.pagefind_indexer import (  # noqa: E402
     ConfigError,
+    _is_path_inside,
     load_all_configs,
     load_config,
     normalize_indexes,
@@ -297,3 +298,90 @@ def test_e2e_continue_on_error(tmp_path):
         shutil.rmtree(FIXTURES / "out-multi-good", ignore_errors=True)
         shutil.rmtree(FIXTURES / "out-multi-bad", ignore_errors=True)
         shutil.rmtree(ROOT / "pagefind", ignore_errors=True)
+
+
+# ---------------------------------------------------------- guards (failures-only strictness)
+
+import copy as _copy  # noqa: E402
+
+
+def _valid_cfg(**over):
+    cfg = {"files": {"source": "s"}, "content": {"ignore": []}, "index": {"body": ["x"]}}
+    cfg.update(over)
+    return cfg
+
+
+@pytest.mark.parametrize("label,mut,msg", [
+    ("files null", lambda c: c.update(files=None), "'files:' section must be a mapping"),
+    ("files list", lambda c: c.update(files=[]), "'files:' section must be a mapping"),
+    ("files str", lambda c: c.update(files="x"), "'files:' section must be a mapping"),
+    ("content null", lambda c: c.update(content=None), "'content:' section must be a mapping"),
+    ("content str", lambda c: c.update(content="x"), "'content:' section must be a mapping"),
+    ("index null", lambda c: c.update(index=None), "'index:' section must be a mapping"),
+    ("index list", lambda c: c.update(index=[]), "'index:' section must be a mapping"),
+    ("source null", lambda c: c["files"].update(source=None),
+     "No source directory configured (set files.source or -s/--source)"),
+    ("source empty", lambda c: c["files"].update(source=""),
+     "'files.source' must be a non-empty string path"),
+    ("source int", lambda c: c["files"].update(source=42),
+     "'files.source' must be a non-empty string path"),
+    ("output empty", lambda c: c["files"].update(output=""),
+     "'files.output' must be a non-empty string path"),
+    ("output int", lambda c: c["files"].update(output=42),
+     "'files.output' must be a non-empty string path"),
+])
+def test_resolve_guards_reject(label, mut, msg):
+    cfg = _valid_cfg()
+    mut(cfg)
+    with pytest.raises(ConfigError, match=msg.replace("(", r"\(").replace(")", r"\)")):
+        resolve_index(cfg)
+
+
+def test_resolve_null_output_means_default():
+    cfg = _valid_cfg()
+    cfg["files"]["output"] = None
+    assert resolve_index(cfg)["output_dir"] == os.path.join("s", "pagefind")
+
+
+def test_resolve_cli_empty_rejected():
+    with pytest.raises(ConfigError, match="must be a non-empty string path"):
+        resolve_index(_valid_cfg(), cli_output="")
+    with pytest.raises(ConfigError, match="must be a non-empty string path"):
+        resolve_index(_valid_cfg(), cli_source="  ")
+
+
+def test_resolve_frozen_shape_still_ok():
+    # Every currently-working shape resolves unchanged (failures-only):
+    cfg = _valid_cfg()
+    cfg["files"]["output"] = "o"
+    r = resolve_index(cfg)
+    assert (r["source_dir"], r["output_dir"]) == ("s", "o")
+
+
+def test_is_path_inside():
+    assert _is_path_inside("docs/index", "docs")
+    assert _is_path_inside("docs", "docs")
+    assert _is_path_inside("docs/../docs2", "docs") is False
+    assert not _is_path_inside("docs2/index", "docs")
+    assert not _is_path_inside("other", "docs")
+
+
+@pytest.mark.skipif(not _pagefind_binary(), reason="no pagefind binary available")
+def test_e2e_duplicate_resolved_output_warns(tmp_path):
+    # Two indexes sharing a source + default output collide on resolved dirs.
+    site = tmp_path / "site" / "sub"
+    site.mkdir(parents=True)
+    (site / "index.html").write_text(
+        '<!DOCTYPE html><html lang="en"><body><div class="content-container"><p>Hi</p></div></body></html>',
+        encoding="utf-8")
+    doc = ("name: {n}\nfiles:\n  source: {s}\n  include: ['**/*.html']\n"
+           "content:\n  ignore: ['NOPE']\nindex:\n  body: [.content-container]\n")
+    cfg = tmp_path / "dup.yaml"
+    cfg.write_text(doc.format(n="a", s=site) + "---\n" + doc.format(n="b", s=site),
+                   encoding="utf-8")
+    res = _run_cli(["-c", str(cfg)], cwd=tmp_path)
+    assert res.returncode == 0, res.stderr[-2000:]
+    out = res.stdout + res.stderr
+    assert "share output directory" in out
+    assert f"Indexes 'a' and 'b'" in out
+

@@ -25,6 +25,7 @@ import {
   selectIndexes,
   parseArgs,
   ConfigError,
+  isPathInside,
 } from "../../dist/index.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -267,6 +268,70 @@ test("e2e: legacy custom -o writes there, no stray ./pagefind", { skip: !binaryA
     assert.equal(res.status, 0, (res.stdout ?? "") + (res.stderr ?? ""));
     assert.equal(existsSync(join(out, "pagefind-entry.json")), true);
     assert.equal(existsSync(join(cwd, "pagefind")), false);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------ guards (failures-only strictness)
+
+const validCfg = () => ({ files: { source: "s" }, content: { ignore: [] }, index: { body: ["x"] } });
+
+for (const [label, mut, msg] of [
+  ["files null", (c) => { c.files = null; }, "'files:' section must be a mapping"],
+  ["files list", (c) => { c.files = []; }, "'files:' section must be a mapping"],
+  ["files str", (c) => { c.files = "x"; }, "'files:' section must be a mapping"],
+  ["content null", (c) => { c.content = null; }, "'content:' section must be a mapping"],
+  ["content str", (c) => { c.content = "x"; }, "'content:' section must be a mapping"],
+  ["index null", (c) => { c.index = null; }, "'index:' section must be a mapping"],
+  ["index list", (c) => { c.index = []; }, "'index:' section must be a mapping"],
+  ["source null", (c) => { c.files.source = null; }, "No source directory configured (set files.source or -s/--source)"],
+  ["source empty", (c) => { c.files.source = ""; }, "'files.source' must be a non-empty string path"],
+  ["source int", (c) => { c.files.source = 42; }, "'files.source' must be a non-empty string path"],
+  ["output empty", (c) => { c.files.output = ""; }, "'files.output' must be a non-empty string path"],
+  ["output int", (c) => { c.files.output = 42; }, "'files.output' must be a non-empty string path"],
+]) {
+  test(`resolve guards reject: ${label}`, () => {
+    const cfg = validCfg();
+    mut(cfg);
+    assert.throws(() => resolveIndex(cfg), (e) => e instanceof ConfigError && e.message === msg);
+  });
+}
+
+test("resolve null output means default", () => {
+  const cfg = validCfg();
+  cfg.files.output = null;
+  assert.equal(resolveIndex(cfg).outputDir, join("s", "pagefind"));
+});
+
+test("resolve CLI empty rejected", () => {
+  assert.throws(() => resolveIndex(validCfg(), undefined, ""), /must be a non-empty string path/);
+  assert.throws(() => resolveIndex(validCfg(), "  "), /must be a non-empty string path/);
+});
+
+test("isPathInside", () => {
+  assert.equal(isPathInside("docs/index", "docs"), true);
+  assert.equal(isPathInside("docs", "docs"), true);
+  assert.equal(isPathInside("docs/../docs2", "docs"), false);
+  assert.equal(isPathInside("docs2/index", "docs"), false);
+  assert.equal(isPathInside("other", "docs"), false);
+});
+
+test("e2e: duplicate resolved output warns", { skip: !binaryAvailable() }, () => {
+  const tmp = mkdtempSync(join(tmpdir(), "pf-dup-"));
+  const site = join(tmp, "site", "sub");
+  mkdirSync(site, { recursive: true });
+  writeFileSync(join(site, "index.html"),
+    '<!DOCTYPE html><html lang="en"><body><div class="content-container"><p>Hi</p></div></body></html>');
+  const doc = (n) =>
+    `name: ${n}\nfiles:\n  source: ${site}\n  include: ['**/*.html']\ncontent:\n  ignore: ['NOPE']\nindex:\n  body: [.content-container]\n`;
+  const cfg = join(tmp, "dup.yaml");
+  writeFileSync(cfg, doc("a") + "---\n" + doc("b"));
+  try {
+    const res = runTsCli(["-c", cfg], tmp);
+    assert.equal(res.status, 0, (res.stdout ?? "") + (res.stderr ?? ""));
+    assert.match(res.stdout + res.stderr, /share output directory/);
+    assert.match(res.stdout + res.stderr, /Indexes 'a' and 'b'/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

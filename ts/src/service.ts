@@ -14,12 +14,14 @@ import type { PagefindIndexConfig } from "./types.js";
  *   - Responses: base64(JSON {message_id, payload}) + "," on stdout,
  *     read incrementally; responses are matched by message_id.
  *   - Context-manager semantics: entering creates the index (NewIndex);
- *     exiting without error writes files (default "pagefind" output),
- *     then terminates the backend. With an explicit writeFiles() call
- *     inside the block, __aexit__ still writes again to the default path
- *     (Python behaviour: exit calls write_files() with no args -> config
- *     output_path or None -> binary default). Both implementations share
- *     this double-write behaviour; the CLI mirrors the Python CLI exactly.
+ *     exiting without error writes files, then terminates the backend.
+ *     With an explicit writeFiles() call inside the block, __aexit__
+ *     still writes again — to the config's output_path if set, else the
+ *     binary default. The CLI injects the resolved output dir as
+ *     output_path internally (see cli.ts indexPages), so both writes
+ *     target the same directory and no stray ./pagefind is produced.
+ *     createIndex strips output_path from the NewIndex wire config
+ *     (line ~170), mirroring upstream Python.
  */
 
 export type InternalRequestPayload =

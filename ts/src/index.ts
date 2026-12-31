@@ -1,4 +1,4 @@
-export { main, indexPages, parseArgs, resolveIndex, selectIndexes, DEFAULT_INCLUDE } from "./cli.js";
+export { main, indexPages, parseArgs, resolveIndex, selectIndexes, isPathInside, DEFAULT_INCLUDE } from "./cli.js";
 export type { CliArgs, Page, ResolvedIndex } from "./cli.js";
 export {
   ConfigError,

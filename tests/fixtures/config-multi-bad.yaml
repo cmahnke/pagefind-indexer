@@ -17,6 +17,9 @@ files:
   output: tests/fixtures/out-multi-bad
   include:
     - '**/*.html'
+content:
+  ignore:
+    - '[invalid-regex'
 index:
   body:
     - .content-container

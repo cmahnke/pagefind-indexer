@@ -784,6 +784,31 @@ async def index(contents, output_dir, url_handling = "default", pagefind_config 
         await index.write_files(output_path=output_dir)
         log.info("Pagefind indexing complete!")
 
+def _require_mapping(value, label):
+    """Section guard (failures-only strictness): `files`/`content`/`index`
+    must be mappings. None/list/str/int configs fail today in both impls
+    (crash or garbage), so rejecting them symmetrically breaks nothing that
+    currently builds."""
+    if not isinstance(value, dict):
+        raise ConfigError(f"'{label}:' section must be a mapping")
+    return value
+
+
+def _path_value(value, label):
+    """Validate a source/output path value. None means 'absent' (caller
+    falls back). Non-string or empty/whitespace-only strings are rejected:
+    they previously produced garbage dirs ('' / 'pagefind' / 'null')."""
+    if value is None:
+        return None
+    # pathlib.Path from argparse is accepted (CLI values); YAML values must
+    # be plain strings.
+    if isinstance(value, pathlib.Path):
+        value = str(value)
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError(f"'{label}' must be a non-empty string path")
+    return value
+
+
 def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
     """Resolve one index config into concrete run parameters (pure).
 
@@ -800,36 +825,33 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
     """
     if not isinstance(config, dict) or "files" not in config:
         raise ConfigError("No file section in config!")
-    files_cfg = config["files"] or {}
+    files_cfg = _require_mapping(config["files"], "files")
 
     if apply_cli and cli_source is not None:
-        source_dir = str(cli_source)
-    elif files_cfg.get("source") is not None:
-        source_dir = str(files_cfg["source"])
-    elif apply_cli and cli_source is not None:
-        source_dir = str(cli_source)
+        source_dir = _path_value(cli_source, "source (-s/--source)")
     else:
-        source_dir = None
+        source_dir = _path_value(files_cfg.get("source"), "files.source")
     if source_dir is None:
         raise ConfigError("No source directory configured (set files.source or -s/--source)")
 
     if apply_cli and cli_output is not None:
-        output_dir = str(cli_output)
-    elif files_cfg.get("output") is not None:
-        output_dir = str(files_cfg["output"])
+        output_dir = _path_value(cli_output, "output (-o/--output)")
     else:
+        output_dir = _path_value(files_cfg.get("output"), "files.output")
+    if output_dir is None:
         output_dir = os.path.join(source_dir, "pagefind")
 
     include = files_cfg.get("include", default_include)
     exclude = files_cfg.get("exclude")
 
-    content_cfg = config.get("content") or {}
     # Historical behaviour: `config["content"]["ignore"]` KeyErrors when the
     # content section is missing. Preserve that failure mode here (it is
-    # per-index now) by indexing directly.
+    # per-index now) by indexing directly; a null/non-mapping content fails
+    # symmetrically via _require_mapping instead of Py-silent/TS-crash.
     if "content" not in config:
         raise KeyError("content")
-    ignore = content_cfg.get("ignore") if isinstance(content_cfg, dict) else None
+    content_cfg = _require_mapping(config["content"], "content")
+    ignore = content_cfg.get("ignore")
 
     url_handling = config.get("url_handling", "default")
     if url_handling not in ["default", "redirect"]:
@@ -838,6 +860,7 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
 
     if "index" not in config:
         raise ConfigError("No index section in config!")
+    index_config = _require_mapping(config["index"], "index")
 
     return {
         "source_dir": source_dir,
@@ -847,7 +870,7 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
         "ignore": ignore,
         "url_handling": url_handling,
         "pagefind_config": normalize_pagefind_config(config.get("pagefind")),
-        "index_config": config["index"],
+        "index_config": index_config,
     }
 
 
@@ -887,6 +910,15 @@ def main():
     return run(args)
 
 
+def _is_path_inside(child, parent):
+    """True if `child` is `parent` itself or nested under it (both str paths,
+    compared as posix-style relative segments; cwd-relative respected)."""
+    def norm(p):
+        return os.path.normpath(p)
+    c, par = norm(child), norm(parent)
+    return c == par or c.startswith(par + os.sep)
+
+
 def run(args):
     if args.debug:
         logging.basicConfig(level=logging.DEBUG)
@@ -909,30 +941,46 @@ def run(args):
     global session
     session = LimiterSession(per_second=args.limit)
 
-    # Duplicate output warning across the selected indexes.
+    # Resolve every selected index up front: structural errors (missing
+    # sections, bad paths) abort before any output is written. Per-index
+    # build failures below still continue with the remaining indexes.
+    resolved_by_name = []
+    try:
+        for pos, (name, config) in enumerate(selected):
+            is_first = pos == 0
+            if not is_first and (args.output is not None or args.source is not None):
+                log.warning(f"CLI -o/-s apply to the first selected index ('{selected[0][0]}') only; "
+                            f"index '{name}' uses its configured paths")
+            resolved = resolve_index(config, cli_source=args.source, cli_output=args.output,
+                                     apply_cli=is_first)
+            resolved_by_name.append((name, resolved))
+    except (ConfigError, KeyError) as e:
+        raise Exception(str(e)) from e
+
+    # Duplicate *resolved* output warning (covers shared defaults such as
+    # two indexes on one source, and -o colliding with files.output).
     seen_outputs = {}
-    for name, cfg in selected:
-        files_out = (cfg.get("files") or {}).get("output")
-        if files_out is not None:
-            if files_out in seen_outputs:
-                log.warning(f"Indexes '{seen_outputs[files_out]}' and '{name}' share output directory "
-                            f"'{files_out}'; the later build will overwrite the earlier one")
-            else:
-                seen_outputs[files_out] = name
+    for name, resolved in resolved_by_name:
+        out = resolved["output_dir"]
+        if out in seen_outputs:
+            log.warning(f"Indexes '{seen_outputs[out]}' and '{name}' share output directory "
+                        f"'{out}'; the later build will overwrite the earlier one")
+        else:
+            seen_outputs[out] = name
 
     built = []
     failed = []
-    for pos, (name, config) in enumerate(selected):
-        is_first = pos == 0
-        apply_cli = is_first
-        if not is_first and (args.output is not None or args.source is not None):
-            log.warning(f"CLI -o/-s apply to the first selected index ('{selected[0][0]}') only; "
-                        f"index '{name}' uses its configured paths")
+    for name, resolved in resolved_by_name:
+        source_dir = resolved["source_dir"]
+        output_dir = resolved["output_dir"]
+        # Warn-only: output inside source is legitimate (e.g. <source>/pagefind,
+        # docs/index) and frozen configs rely on it; only the playground
+        # emits HTML that a later run would self-index.
+        if ((resolved["pagefind_config"] or {}).get("write_playground")
+                and _is_path_inside(output_dir, source_dir)):
+            log.warning(f"[{name}] Output directory '{output_dir}' is inside source '{source_dir}' "
+                        f"with write_playground enabled; playground HTML may be indexed on a later run")
         try:
-            resolved = resolve_index(config, cli_source=args.source, cli_output=args.output,
-                                     apply_cli=apply_cli)
-            source_dir = resolved["source_dir"]
-            output_dir = resolved["output_dir"]
             log.info(f"[{name}] Starting Pagefind indexing for '{source_dir}'...")
             log.info(f"[{name}] Output directory: '{output_dir}'")
             log.info(f"Using configuration from: '{args.config}'")
