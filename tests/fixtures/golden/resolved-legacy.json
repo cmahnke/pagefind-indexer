@@ -1,0 +1,102 @@
+{
+  "config": {
+    "content_ignore": [
+      "<meta http-equiv=\"refresh\" content=\"0; url="
+    ],
+    "files": {
+      "exclude": [
+        "tags/**",
+        "404.html"
+      ],
+      "include": [
+        "**/*.htm",
+        "**/*.html"
+      ],
+      "output": "tests/fixtures/out",
+      "resolved_output_no_cli": "tests/fixtures/out",
+      "source": "tests/fixtures/site"
+    },
+    "pagefind_normalized": {},
+    "url_handling_default": "default"
+  },
+  "config-pagefind": {
+    "content_ignore": [
+      "DO_NOT_MATCH_ANYTHING"
+    ],
+    "files": {
+      "exclude": null,
+      "include": [
+        "**/*.htm",
+        "**/*.html",
+        "*.html"
+      ],
+      "output": "tests/fixtures/out-pagefind",
+      "resolved_output_no_cli": "tests/fixtures/out-pagefind",
+      "source": "tests/fixtures/pagefind-site"
+    },
+    "pagefind_normalized": {
+      "keep_index_url": true,
+      "max_fragments": 1
+    },
+    "url_handling_default": "default"
+  },
+  "config-title": {
+    "content_ignore": [
+      "DO_NOT_MATCH_ANYTHING"
+    ],
+    "files": {
+      "exclude": null,
+      "include": [
+        "**/*.htm",
+        "**/*.html",
+        "*.html"
+      ],
+      "output": "tests/fixtures/out-title",
+      "resolved_output_no_cli": "tests/fixtures/out-title",
+      "source": "tests/fixtures/title-site"
+    },
+    "pagefind_normalized": {},
+    "url_handling_default": "default"
+  },
+  "example": {
+    "content_ignore": [
+      "<meta http-equiv=\"refresh\" content=\"0; url="
+    ],
+    "files": {
+      "exclude": [
+        "tags/**",
+        "en/tags/**",
+        "post/page/*/**",
+        "en/post/page/*/**",
+        "post/202*/*/**",
+        "en/post/202*/*/**",
+        "search/**",
+        "en/search/**",
+        "tagline/**",
+        "en/tagline/**",
+        "cm/**",
+        "en/cm/**",
+        "applications/**",
+        "en/applications/**",
+        "meta/**",
+        "en/meta/**",
+        "privacy/**",
+        "en/privacy/**",
+        "404.html",
+        "post/**/article.html",
+        "en/post/**/article.html",
+        "art-collection/**",
+        "en/art-collection/**"
+      ],
+      "include": [
+        "**/*.htm",
+        "**/*.html"
+      ],
+      "output": "docs/index",
+      "resolved_output_no_cli": "docs/index",
+      "source": "docs"
+    },
+    "pagefind_normalized": {},
+    "url_handling_default": "default"
+  }
+}

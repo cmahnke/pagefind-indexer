@@ -1,6 +1,15 @@
-export { main, indexPages, parseArgs } from "./cli.js";
-export type { CliArgs, Page } from "./cli.js";
-export { loadConfig, normalizePagefindConfig, PAGEFIND_CONFIG_KEYS } from "./config.js";
+export { main, indexPages, parseArgs, resolveIndex, selectIndexes, DEFAULT_INCLUDE } from "./cli.js";
+export type { CliArgs, Page, ResolvedIndex } from "./cli.js";
+export {
+  ConfigError,
+  loadConfig,
+  loadAllConfigs,
+  normalizeIndexes,
+  flattenConfigDocs,
+  normalizePagefindConfig,
+  PAGEFIND_CONFIG_KEYS,
+} from "./config.js";
+export type { NamedIndex } from "./config.js";
 export { createFileList, purePathMatch, purePathFullMatch } from "./files.js";
 export { log, setLogLevel, getExecutable } from "./log.js";
 export {

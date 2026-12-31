@@ -3,7 +3,10 @@ import { main } from "./cli.js";
 import { log } from "./log.js";
 
 try {
-  await main();
+  const exitCode = await main();
+  if (exitCode) {
+    process.exitCode = exitCode;
+  }
 } catch (e) {
   if (e instanceof Error && e.message === "SIGINT") {
     log.info("Indexer stopped by user (Ctrl+C).");

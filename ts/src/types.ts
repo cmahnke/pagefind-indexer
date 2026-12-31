@@ -27,6 +27,8 @@ export type IndexConfig = Record<string, unknown>;
 
 /** Full indexer config file shape. */
 export interface IndexerConfig {
+  /** Per-index name for multi-index configs (default `index-<n>`). */
+  name?: string;
   files?: {
     source?: string;
     output?: string;
@@ -41,6 +43,8 @@ export interface IndexerConfig {
   index?: IndexConfig;
   pagefind?: PagefindIndexConfig;
   url_handling?: string;
+  /** Multi-index form: list of full per-index configs (no inheritance). */
+  indexes?: IndexerConfig[];
   [key: string]: unknown;
 }
 

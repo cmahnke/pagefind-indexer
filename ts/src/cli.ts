@@ -1,6 +1,12 @@
 import { join } from "node:path";
 import { log, setLogLevel } from "./log.js";
-import { loadConfig, normalizePagefindConfig } from "./config.js";
+import {
+  ConfigError,
+  loadAllConfigs,
+  normalizeIndexes,
+  normalizePagefindConfig,
+  type NamedIndex,
+} from "./config.js";
 import { createFileList } from "./files.js";
 import { getRedirectUrl, preprocessHtmlFile } from "./preprocessor.js";
 import { PagefindIndex } from "./service.js";
@@ -28,9 +34,14 @@ export async function indexPages(
   // keep_index_url=true keeps the /index.html suffix in result URLs; the
   // default (absent/false) preserves the historical stripping below.
   const keepIndexUrl = Boolean(pagefindConfig?.keep_index_url);
-  const idx = await PagefindIndex.open(
-    pagefindConfig && Object.keys(pagefindConfig).length > 0 ? pagefindConfig : null,
-  );
+  // Internal injection (post-normalization), mirroring Python index():
+  // store the resolved output dir as output_path so the exit write
+  // (closeWithWrite -> writeFiles() no-arg fallback) targets the same
+  // directory instead of the binary default ./pagefind. service.ts
+  // already strips output_path from the NewIndex wire config. User-facing
+  // `pagefind.output_path` remains rejected by normalizePagefindConfig.
+  const serviceConfig: PagefindIndexConfig = { ...(pagefindConfig ?? {}), output_path: outputDir };
+  const idx = await PagefindIndex.open(serviceConfig);
   let failed = false;
   try {
     let processed = 0;
@@ -80,10 +91,104 @@ export async function indexPages(
   }
 }
 
+export interface ResolvedIndex {
+  sourceDir: string;
+  outputDir: string;
+  include: string[];
+  exclude: string[] | null;
+  ignore: string | string[] | null;
+  urlHandling: string;
+  pagefindConfig: PagefindIndexConfig;
+  indexConfig: Record<string, unknown>;
+}
+
+/**
+ * Mirror of Python resolve_index(). Precedence: CLI flag >
+ * files.source/files.output > default (<source>/pagefind). applyCli=false
+ * ignores CLI values (all but first selected index). Throws ConfigError
+ * (or Error("'content'") mirror) on missing required sections.
+ */
+export function resolveIndex(
+  config: IndexerConfig,
+  cliSource?: string,
+  cliOutput?: string,
+  applyCli = true,
+): ResolvedIndex {
+  if (!config || !("files" in config) || config.files === undefined) {
+    throw new ConfigError("No file section in config!");
+  }
+  const filesCfg = config.files;
+
+  let sourceDir: string | undefined;
+  if (applyCli && cliSource !== undefined) {
+    sourceDir = String(cliSource);
+  } else if (filesCfg.source !== undefined) {
+    sourceDir = String(filesCfg.source);
+  }
+  if (sourceDir === undefined) {
+    throw new ConfigError("No source directory configured (set files.source or -s/--source)");
+  }
+
+  let outputDir: string;
+  if (applyCli && cliOutput !== undefined) {
+    outputDir = String(cliOutput);
+  } else if (filesCfg.output !== undefined) {
+    outputDir = String(filesCfg.output);
+  } else {
+    outputDir = join(sourceDir, "pagefind");
+  }
+
+  const include = (filesCfg.include as string[] | undefined) ?? [...DEFAULT_INCLUDE];
+  const exclude = (filesCfg.exclude as string[] | undefined) ?? null;
+
+  const contentSection = (config as Record<string, unknown>).content as Record<string, unknown> | undefined;
+  if (contentSection === undefined) {
+    // Mirror Python KeyError("content") — see resolve_index() note.
+    throw new Error("'content'");
+  }
+  const ignore = ("ignore" in contentSection ? (contentSection.ignore as string | string[]) : null);
+
+  let urlHandling = (config.url_handling as string | undefined) ?? "default";
+  if (urlHandling !== "default" && urlHandling !== "redirect") {
+    log.warning(`Unknown url_handling option '${urlHandling}', falling back to 'default'`);
+    urlHandling = "default";
+  }
+
+  if (!("index" in config) || config.index === undefined) {
+    throw new ConfigError("No index section in config!");
+  }
+
+  return {
+    sourceDir,
+    outputDir,
+    include,
+    exclude,
+    ignore,
+    urlHandling,
+    pagefindConfig: normalizePagefindConfig((config as Record<string, unknown>).pagefind),
+    indexConfig: config.index as Record<string, unknown>,
+  };
+}
+
+/** Mirror of Python select_indexes(): filter by --index names, config order. */
+export function selectIndexes(named: NamedIndex[], requested?: string[]): NamedIndex[] {
+  if (!requested || requested.length === 0) return [...named];
+  const available = named.map((n) => n.name);
+  for (const req of requested) {
+    if (!available.includes(req)) {
+      throw new ConfigError(`unknown index '${req}'; available indexes: ${available.join(", ")}`);
+    }
+  }
+  const wanted = new Set(requested);
+  return named.filter((n) => wanted.has(n.name));
+}
+
 export interface CliArgs {
   source?: string;
   config: string;
   output?: string;
+  /** Repeatable --index NAME values; undefined = all indexes. */
+  index?: string[];
   limit: number;
   debug: boolean;
 }
@@ -92,10 +197,11 @@ export function parseArgs(argv: string[]): CliArgs {
   let source: string | undefined;
   let config: string | undefined;
   let output: string | undefined;
+  let index: string[] | undefined;
   let limit = 1;
   let debug = false;
 
-  const usage = `usage: pagefind-indexer [-s SOURCE] -c CONFIG [-o OUTPUT] [-l LIMIT] [-d] [-h]
+  const usage = `usage: pagefind-indexer [-s SOURCE] -c CONFIG [-o OUTPUT] [--index NAME] [-l LIMIT] [-d] [-h]
 
 Index page
 
@@ -103,6 +209,7 @@ options:
   -s, --source SOURCE  The source directory containing HTML files to be indexed (default: None)
   -c, --config CONFIG  File containing configuration (JSON or YAML)
   -o, --output OUTPUT  The directory where Pagefind will write its index files. Defaults to a 'pagefind' subdirectory within the source directory. (default: None)
+  --index NAME         Build only the named index (repeatable). With multiple indexes in the config, omitting this builds all of them. -o/-s apply to the first selected index only. (default: None)
   -l, --limit LIMIT    The maximum number of requests per second (default: 1)
   -d, --debug          Enable debug logging (default: False)
   -h, --help           Show help`;
@@ -136,6 +243,11 @@ options:
       case "--output":
         output = take();
         break;
+      case "--index": {
+        const v = take();
+        (index ??= []).push(v);
+        break;
+      }
       case "-l":
       case "--limit": {
         const v = take();
@@ -166,94 +278,102 @@ options:
     process.stderr.write("pagefind-indexer: error: the following arguments are required: -c/--config\n");
     process.exit(2);
   }
-  return { source, config: config!, output, limit, debug };
+  return { source, config: config!, output, index, limit, debug };
 }
 
-export async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
+export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
   const args = parseArgs(argv);
 
   if (args.debug) {
     setLogLevel("DEBUG");
   }
 
-  const config: IndexerConfig | undefined = loadConfig(args.config);
-  if (config === undefined) {
-    throw new Error("Failed to load config!");
+  let named: NamedIndex[];
+  let selected: NamedIndex[];
+  try {
+    const rawEntries = loadAllConfigs(args.config);
+    if (rawEntries === undefined) {
+      throw new Error("Failed to load config!");
+    }
+    named = normalizeIndexes(rawEntries);
+    selected = selectIndexes(named, args.index);
+  } catch (e) {
+    if (e instanceof ConfigError && args.index && e.message.includes("unknown index")) {
+      process.stderr.write(`pagefind-indexer: error: ${e.message}\n`);
+      return 2;
+    }
+    throw e;
   }
-  if (!("files" in config) || config.files === undefined) {
-    throw new Error("No file section in config!");
-  }
-
-  let sourceDir: string | undefined;
-  if ("source" in config.files && config.files.source !== undefined) {
-    sourceDir = config.files.source;
-  } else if (args.source !== undefined) {
-    sourceDir = args.source;
-  }
-
-  let outputDir: string | undefined;
-  if ("output" in config.files && config.files.output !== undefined) {
-    outputDir = config.files.output;
-  } else if (args.output !== undefined) {
-    outputDir = args.output;
-  }
-
-  if (outputDir === undefined) {
-    outputDir = join(sourceDir!, "pagefind");
-  }
-
-  let include: string[] = [...DEFAULT_INCLUDE];
-  if ("include" in config.files && config.files.include !== undefined) {
-    include = config.files.include as string[];
-  }
-  let exclude: string[] | null = null;
-  if ("exclude" in config.files && config.files.exclude !== undefined) {
-    exclude = config.files.exclude as string[];
-  }
-
-  let ignore: string | string[] | null = null;
-  // Mirror Python: config["content"]["ignore"] — KeyError if content missing.
-  // (The Python behaviour is a bug; the TS mirror reproduces the lookup so
-  // parity tests can pin it, but main() surfaces it as an error either way.)
-  const contentSection = (config as Record<string, unknown>).content as Record<string, unknown> | undefined;
-  if (contentSection === undefined) {
-    throw new Error("'content'");
-  }
-  if ("ignore" in contentSection) {
-    ignore = contentSection.ignore as string | string[];
-  }
-
-  let urlHandling = (config.url_handling as string | undefined) ?? "default";
-  if (urlHandling !== "default" && urlHandling !== "redirect") {
-    log.warning(`Unknown url_handling option '${urlHandling}', falling back to 'default'`);
-    urlHandling = "default";
-  }
-
-  const pagefindConfig = normalizePagefindConfig(
-    (config as Record<string, unknown>).pagefind,
-  );
 
   setRateLimit(args.limit);
 
-  log.info(`Starting Pagefind indexing for '${sourceDir}'...`);
-  log.info(`Output directory: '${outputDir}'`);
-  log.info(`Using configuration from: '${args.config}'`);
-  log.info(`URL handling strategy: '${urlHandling}'`);
-
-  const fileList = createFileList(sourceDir!, include, exclude, ignore);
-  const indexConfig = config.index as Record<string, unknown>;
-
-  const pages: Page[] = [];
-  for (const [relativePath, filepath] of Object.entries(fileList)) {
-    try {
-      pages.push({
-        relativePath,
-        filepath,
-        contents: [await preprocessHtmlFile(filepath, indexConfig)],
-      });
-    } catch (e) {
-      log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
+  // Duplicate output warning across the selected indexes.
+  const seenOutputs = new Map<string, string>();
+  for (const { name, config } of selected) {
+    const filesOut = config.files?.output;
+    if (filesOut !== undefined) {
+      const prev = seenOutputs.get(filesOut);
+      if (prev !== undefined) {
+        log.warning(
+          `Indexes '${prev}' and '${name}' share output directory '${filesOut}'; the later build will overwrite the earlier one`,
+        );
+      } else {
+        seenOutputs.set(filesOut, name);
+      }
     }
   }
-  await indexPages(pages, outputDir!, urlHandling, pagefindConfig);
+
+  const built: string[] = [];
+  const failed: string[] = [];
+
+  for (let pos = 0; pos < selected.length; pos++) {
+    const { name, config } = selected[pos]!;
+    const isFirst = pos === 0;
+    if (!isFirst && (args.output !== undefined || args.source !== undefined)) {
+      log.warning(
+        `CLI -o/-s apply to the first selected index ('${selected[0]!.name}') only; index '${name}' uses its configured paths`,
+      );
+    }
+    try {
+      const resolved = resolveIndex(config, args.source, args.output, isFirst);
+      log.info(`[${name}] Starting Pagefind indexing for '${resolved.sourceDir}'...`);
+      log.info(`[${name}] Output directory: '${resolved.outputDir}'`);
+      log.info(`Using configuration from: '${args.config}'`);
+      log.info(`[${name}] URL handling strategy: '${resolved.urlHandling}'`);
+
+      const fileList = createFileList(
+        resolved.sourceDir,
+        resolved.include,
+        resolved.exclude,
+        resolved.ignore,
+      );
+
+      const pages: Page[] = [];
+      for (const [relativePath, filepath] of Object.entries(fileList)) {
+        try {
+          pages.push({
+            relativePath,
+            filepath,
+            contents: [await preprocessHtmlFile(filepath, resolved.indexConfig)],
+          });
+        } catch (e) {
+          log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
+        }
+      }
+      await indexPages(pages, resolved.outputDir, resolved.urlHandling, resolved.pagefindConfig);
+      built.push(name);
+    } catch (e) {
+      failed.push(name);
+      log.error(`Index '${name}' failed: ${String(e)}`);
+    }
+  }
+
+  if (built.length > 0) {
+    log.info(`Built ${built.length} index(es): ${built.join(", ")}`);
+  }
+  if (failed.length > 0) {
+    log.error(`Failed ${failed.length} index(es): ${failed.join(", ")}`);
+    return 1;
+  }
+  return 0;
 }

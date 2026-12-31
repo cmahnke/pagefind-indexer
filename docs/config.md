@@ -4,14 +4,17 @@ This document provides a comprehensive guide to configuring the **Pagefind Index
 
 The configuration file can be written in **YAML** or **JSON**. The examples below use YAML.
 
+A single config file can define **one** index (the historical shape, still fully supported) or **multiple named indexes** in one run — via multi-document YAML (`---` separated) or a top-level `indexes:` list (YAML and JSON). See [Multiple Indexes](#multiple-indexes-optional).
+
 ---
 
 ## Top-Level Structure
 
-The configuration file consists of four main sections:
+A single-index config consists of four main sections:
 
 | Section | Description |
 | :--- | :--- |
+| `name` | (Optional) Index name for multi-index files / `--index` selection. Defaults to `index-1`, `index-2`, … |
 | `files` | Defines source directories, output paths, and file inclusion/exclusion patterns. |
 | `content` | Defines rules to exclude files based on their raw text content (e.g., redirect pages). |
 | `index` | The core mapping of CSS selectors to Pagefind attributes (`meta`, `filter`, `weight`, etc.) and enrichment functions. |
@@ -36,8 +39,8 @@ files:
     - '404.html'
 ```
 
-*   **`source`**: (String) The root directory to scan. Can also be passed via the `--source` CLI argument.
-*   **`output`**: (String) Where the `pagefind` index files will be written. Defaults to `<source>/pagefind`.
+*   **`source`**: (String) The root directory to scan. Can also be passed via the `--source` CLI argument (CLI wins over config).
+*   **`output`**: (String) Where the `pagefind` index files will be written. Defaults to `<source>/pagefind`. Can also be passed via `-o/--output` (CLI wins over config). Relative paths are resolved against the current working directory.
 *   **`include`**: (List of Strings) Glob patterns for files to include. Defaults to `["**/*.htm", "**/*.html"]`.
 *   **`exclude`**: (List of Strings) Glob patterns for paths to exclude from indexing.
 
@@ -161,7 +164,51 @@ pagefind:
 * **`keep_index_url`** (Boolean, default `false`): by default result URLs
   strip a trailing `index.html` (`/post/`). With `true`, URLs keep the
   suffix (`/post/index.html`) and the indexer's own stripping is disabled.
-* **`output_path`** is *not* accepted here — use `files.output` (or `-o`).
+* **`output_path`** is *not* accepted here — use `files.output` (or `-o`). (Internally the indexer passes the resolved `files.output`/`-o` value to the Pagefind service as its output path; that is not a user setting.)
+
+---
+
+## Multiple Indexes (Optional)
+
+One config file can build several Pagefind indexes in a single run, each with its own `files.source` and **its own output directory** (`files.output`, defaulting to that index's `<source>/pagefind`). Indexes run sequentially in config order. If one index fails, the remaining indexes still run, a summary is printed, and the process exits non-zero.
+
+Two equivalent forms (existing single-index files keep working unchanged):
+
+**Multi-document YAML** — each `---`-separated document is one full index config:
+
+```yaml
+name: blog
+files: { source: docs-en, output: docs-en/pagefind }
+content: { ignore: ["DO_NOT_MATCH"] }
+index: { body: [.content-container] }
+---
+name: docs
+files: { source: docs-de }          # output defaults to docs-de/pagefind
+content: { ignore: ["DO_NOT_MATCH"] }
+index: { body: [.content-container] }
+```
+
+**`indexes:` list** — single document; also the form for JSON configs:
+
+```yaml
+indexes:
+  - name: blog
+    files: { source: docs-en, output: docs-en/pagefind }
+    content: { ignore: ["DO_NOT_MATCH"] }
+    index: { body: [.content-container] }
+  - name: docs
+    files: { source: docs-de }
+    content: { ignore: ["DO_NOT_MATCH"] }
+    index: { body: [.content-container] }
+```
+
+Rules:
+
+* Each entry is a **complete standalone config** (`files`/`content`/`index`, optional `pagefind`/`url_handling`). There is **no inheritance** of top-level defaults into entries, and a document must not mix `indexes:` with top-level `files:`.
+* `name:` is optional; unnamed indexes default to `index-1`, `index-2`, … in config order. Duplicate names are a hard error before anything is built.
+* Empty YAML documents are skipped. Relative `source`/`output` paths resolve against the current working directory, as always.
+* Select a subset with the repeatable `--index NAME` flag (`--index blog`); without it, all indexes are built. `-o`/`-s` apply to the first selected index only (with a warning) — use per-index `files.output` for distinct output directories.
+* Two indexes sharing an output directory are allowed (the later build overwrites) but logged as a warning.
 
 ---
 

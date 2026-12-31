@@ -1,0 +1,22 @@
+name: good
+files:
+  source: tests/fixtures/multi-site-a
+  output: tests/fixtures/out-multi-good
+  include:
+    - '**/*.html'
+content:
+  ignore:
+    - "DO_NOT_MATCH_ANYTHING"
+index:
+  body:
+    - .content-container
+---
+name: bad
+files:
+  source: tests/fixtures/multi-site-b
+  output: tests/fixtures/out-multi-bad
+  include:
+    - '**/*.html'
+index:
+  body:
+    - .content-container

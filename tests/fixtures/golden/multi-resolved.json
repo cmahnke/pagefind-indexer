@@ -1,0 +1,34 @@
+{
+  "multi": [
+    {
+      "exclude": null,
+      "ignore": [
+        "DO_NOT_MATCH_ANYTHING"
+      ],
+      "include": [
+        "**/*.htm",
+        "**/*.html"
+      ],
+      "name": "blog",
+      "output": "tests/fixtures/out-multi-a",
+      "pagefind_config": {},
+      "source": "tests/fixtures/multi-site-a",
+      "url_handling": "default"
+    },
+    {
+      "exclude": null,
+      "ignore": [
+        "DO_NOT_MATCH_ANYTHING"
+      ],
+      "include": [
+        "**/*.htm",
+        "**/*.html"
+      ],
+      "name": "docs",
+      "output": "tests/fixtures/out-multi-b",
+      "pagefind_config": {},
+      "source": "tests/fixtures/multi-site-b",
+      "url_handling": "default"
+    }
+  ]
+}

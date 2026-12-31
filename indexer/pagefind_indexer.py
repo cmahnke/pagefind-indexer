@@ -349,24 +349,112 @@ def variants(node, attribute="data-wikidata-entity", lang = "en"):
         qid = node[attribute]
     return get_labels(qid, lang)
 
-def load_config(config_file):
-    _, ext = os.path.splitext(config_file)
+class ConfigError(Exception):
+    """Raised for invalid multi-index config files (structure/name errors)."""
+
+
+def _flatten_config_docs(docs):
+    """Flatten loaded documents into an ordered list of per-index configs.
+
+    Each document is either a single index config (legacy shape with
+    `files:`/`content:`/`index:`) or a mapping with an `indexes:` list of
+    such configs. Positions are preserved (document order, then list order).
+    Raises ConfigError on mixing `indexes:` with top-level `files:`.
+    """
+    entries = []
+    for doc in docs:
+        if doc is None:
+            continue  # empty YAML document (e.g. trailing ---)
+        if not isinstance(doc, dict):
+            raise ConfigError(f"configuration document must be a mapping, got {doc.__class__.__name__}")
+        if "indexes" in doc:
+            if "files" in doc:
+                raise ConfigError("configuration document mixes 'indexes:' with top-level 'files:'; "
+                                    "use one or the other (no inheritance)")
+            raw_indexes = doc["indexes"]
+            if not isinstance(raw_indexes, list) or not raw_indexes:
+                raise ConfigError("'indexes:' must be a non-empty list of index configurations")
+            for entry in raw_indexes:
+                if not isinstance(entry, dict):
+                    raise ConfigError("'indexes:' entries must be mappings")
+                entries.append(entry)
+        else:
+            entries.append(doc)
+    if not entries:
+        raise ConfigError("configuration file contains no index configurations")
+    return entries
+
+
+def normalize_indexes(raw_entries):
+    """Assign default names and validate uniqueness of per-index configs.
+
+    Returns a list of (name, config) tuples in config order. Default name
+    is `index-<n>` (1-based). Duplicate names raise ConfigError before any
+    index is built.
+    """
+    named = []
+    seen = set()
+    for i, entry in enumerate(raw_entries, start=1):
+        name = entry.get("name")
+        if name is not None:
+            if not isinstance(name, str) or not name.strip():
+                raise ConfigError(f"index #{i}: 'name:' must be a non-empty string")
+            name = name.strip()
+        else:
+            name = f"index-{i}"
+        if name in seen:
+            raise ConfigError(f"duplicate index name '{name}'; index names must be unique")
+        seen.add(name)
+        named.append((name, entry))
+    return named
+
+
+def load_all_configs(config_file):
+    """Load all per-index configs from a YAML/JSON config file.
+
+    YAML files may contain multiple documents (--- separated); each
+    document is one full index config or contains an `indexes:` list.
+    JSON files support the `indexes:` list form plus the legacy single
+    config. Returns None (like load_config) on file/parse errors, printing
+    the same messages. Raises ConfigError on structural problems.
+    """
+    _, ext = os.path.splitext(str(config_file))
     try:
         with open(config_file, 'r', encoding='utf-8') as f:
             if ext.lower() in ['.json', '.jsonc']:
                 config = json.load(f)
+                docs = [config]
             elif ext.lower() in ['.yaml', '.yml']:
-                config = yaml.safe_load(f)
+                docs = list(yaml.safe_load_all(f))
             else:
                 print(f"Error: Configuration file '{config_file}' must be JSON or YAML.")
-                return
-            return config
+                return None
+            return _flatten_config_docs(docs)
     except FileNotFoundError:
         print(f"Error: Configuration file '{config_file}' not found.")
-        return
+        return None
     except (json.JSONDecodeError, yaml.YAMLError) as e:
         print(f"Error parsing configuration file '{config_file}': {e}")
-        return
+        return None
+
+
+def load_config(config_file):
+    """Backward-compatible wrapper: first index config of the file, or None.
+
+    Existing single-index configs are returned unchanged. For multi-index
+    files this returns only the first entry; use load_all_configs() to get
+    every index.
+    """
+    try:
+        entries = load_all_configs(config_file)
+    except ConfigError:
+        # Legacy behaviour: single-doc configs never raise here; structural
+        # errors in new-style files surface via load_all_configs/main().
+        # Mirror the old print-and-None contract for direct callers.
+        entries = None
+    if not entries:
+        return None
+    return entries[0]
 
 def normalize_pagefind_config(raw):
     """
@@ -655,7 +743,14 @@ async def index(contents, output_dir, url_handling = "default", pagefind_config 
     # keep_index_url=true keeps the /index.html suffix in result URLs; the
     # default (absent/false) preserves the historical stripping below.
     keep_index_url = bool((pagefind_config or {}).get("keep_index_url"))
-    async with PagefindIndex(config=pagefind_config or None) as index:
+    # Internal injection (post-normalization): the resolved output dir is
+    # also stored as the service config's output_path so that the context
+    # manager's exit write (write_files() with no args) targets the same
+    # directory instead of the binary default ./pagefind. User-facing
+    # `pagefind.output_path` remains rejected by normalize_pagefind_config;
+    # this key is only set here, from files.output/-o resolution.
+    service_config = {**(pagefind_config or {}), "output_path": str(output_dir)}
+    async with PagefindIndex(config=service_config) as index:
         processed_files_count = 0
         for page in contents:
             relative_path = page.relative_path
@@ -689,6 +784,90 @@ async def index(contents, output_dir, url_handling = "default", pagefind_config 
         await index.write_files(output_path=output_dir)
         log.info("Pagefind indexing complete!")
 
+def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
+    """Resolve one index config into concrete run parameters (pure).
+
+    Precedence (fixed vs the historical config-first bug): CLI flag >
+    `files.source`/`files.output` > default (`<source>/pagefind`).
+    `apply_cli=False` ignores cli_source/cli_output (used for all but the
+    first selected index in multi-index runs). All paths returned as str.
+    Paths stay cwd-relative, exactly as before.
+
+    Returns a dict: source_dir, output_dir, include, exclude, ignore,
+    url_handling, pagefind_config, index_config.
+    Raises ConfigError if the entry lacks required sections or no source
+    can be resolved.
+    """
+    if not isinstance(config, dict) or "files" not in config:
+        raise ConfigError("No file section in config!")
+    files_cfg = config["files"] or {}
+
+    if apply_cli and cli_source is not None:
+        source_dir = str(cli_source)
+    elif files_cfg.get("source") is not None:
+        source_dir = str(files_cfg["source"])
+    elif apply_cli and cli_source is not None:
+        source_dir = str(cli_source)
+    else:
+        source_dir = None
+    if source_dir is None:
+        raise ConfigError("No source directory configured (set files.source or -s/--source)")
+
+    if apply_cli and cli_output is not None:
+        output_dir = str(cli_output)
+    elif files_cfg.get("output") is not None:
+        output_dir = str(files_cfg["output"])
+    else:
+        output_dir = os.path.join(source_dir, "pagefind")
+
+    include = files_cfg.get("include", default_include)
+    exclude = files_cfg.get("exclude")
+
+    content_cfg = config.get("content") or {}
+    # Historical behaviour: `config["content"]["ignore"]` KeyErrors when the
+    # content section is missing. Preserve that failure mode here (it is
+    # per-index now) by indexing directly.
+    if "content" not in config:
+        raise KeyError("content")
+    ignore = content_cfg.get("ignore") if isinstance(content_cfg, dict) else None
+
+    url_handling = config.get("url_handling", "default")
+    if url_handling not in ["default", "redirect"]:
+        log.warning(f"Unknown url_handling option '{url_handling}', falling back to 'default'")
+        url_handling = "default"
+
+    if "index" not in config:
+        raise ConfigError("No index section in config!")
+
+    return {
+        "source_dir": source_dir,
+        "output_dir": output_dir,
+        "include": include,
+        "exclude": exclude,
+        "ignore": ignore,
+        "url_handling": url_handling,
+        "pagefind_config": normalize_pagefind_config(config.get("pagefind")),
+        "index_config": config["index"],
+    }
+
+
+def select_indexes(named, requested):
+    """Filter (name, config) pairs by requested --index names (config order).
+
+    requested=None selects all. Unknown names raise ConfigError listing
+    the available names. Duplicate requests are de-duplicated.
+    """
+    if not requested:
+        return list(named)
+    available = [name for name, _ in named]
+    for req in requested:
+        if req not in available:
+            raise ConfigError(
+                f"unknown index '{req}'; available indexes: {', '.join(available)}")
+    wanted = set(requested)
+    return [(name, cfg) for name, cfg in named if name in wanted]
+
+
 def main():
     if sys.version_info[0] < 3 or sys.version_info[1] < 13:
         raise Exception("Must be using Python 3.13")
@@ -697,74 +876,95 @@ def main():
     parser.add_argument('-s', '--source', type=pathlib.Path, help='The source directory containing HTML files to be indexed',)
     parser.add_argument('-c', '--config', type=pathlib.Path, help='File containing configuration (JSON or YAML)', required=True)
     parser.add_argument("-o", "--output", type=pathlib.Path, help="The directory where Pagefind will write its index files. Defaults to a 'pagefind' subdirectory within the source directory.")
+    parser.add_argument("--index", action="append", default=None, metavar="NAME",
+                        help="Build only the named index (repeatable). With multiple indexes in the config, "
+                             "omitting this builds all of them. -o/-s apply to the first selected index only.")
     parser.add_argument("-l", "--limit", type=int, help="The maximum number of requests per second", default=1)
     parser.add_argument("-d", "--debug", action="store_true", help="Enable debug logging")
     parser.add_argument("-h", "--help", action="help", help="Show help")
     args = parser.parse_args()
 
+    return run(args)
+
+
+def run(args):
     if args.debug:
         logging.basicConfig(level=logging.DEBUG)
 
-    config = load_config(args.config)
-
-    if config is None:
-        raise Exception("Failed to load config!")
-
-    if not "files" in config:
-        raise Exception("No file section in config!")
-
-    if ("source" in config["files"]):
-        source_dir = config["files"]["source"]
-    elif ("source" in args and args.source):
-        source_dir = args.source
-
-    if ("output" in config["files"]):
-        output_dir = config["files"]["output"]
-    elif ("output" in args and args.output):
-        output_dir = args.output
-
-    if output_dir is None:
-        output_dir = os.path.join(source_dir, "pagefind")
-
-    include = default_include
-    if ("include" in config["files"]):
-        include = config["files"]["include"]
-    exclude = None
-    if ("exclude" in config["files"]):
-        exclude = config["files"]["exclude"]
-
-    ignore = None
-    if ("ignore" in config["content"]):
-        ignore = config["content"]["ignore"]
-
-    url_handling = config.get("url_handling", "default")
-    if url_handling not in ["default", "redirect"]:
-        log.warning(f"Unknown url_handling option '{url_handling}', falling back to 'default'")
-        url_handling = "default"
-
-    pagefind_config = normalize_pagefind_config(config.get("pagefind"))
+    try:
+        raw_entries = load_all_configs(args.config)
+        if raw_entries is None:
+            raise Exception("Failed to load config!")
+        named = normalize_indexes(raw_entries)
+        selected = select_indexes(named, args.index)
+    except ConfigError as e:
+        # Unknown --index is a usage error (argparse-style exit 2);
+        # structural config errors abort before anything is built.
+        if args.index and "unknown index" in str(e):
+            parser_error = str(e)
+            print(f"pagefind-indexer: error: {parser_error}", file=sys.stderr)
+            return 2
+        raise Exception(str(e)) from e
 
     global session
     session = LimiterSession(per_second=args.limit)
 
-    log.info(f"Starting Pagefind indexing for '{source_dir}'...")
-    log.info(f"Output directory: '{output_dir}'")
-    log.info(f"Using configuration from: '{args.config}'")
-    log.info(f"URL handling strategy: '{url_handling}'")
+    # Duplicate output warning across the selected indexes.
+    seen_outputs = {}
+    for name, cfg in selected:
+        files_out = (cfg.get("files") or {}).get("output")
+        if files_out is not None:
+            if files_out in seen_outputs:
+                log.warning(f"Indexes '{seen_outputs[files_out]}' and '{name}' share output directory "
+                            f"'{files_out}'; the later build will overwrite the earlier one")
+            else:
+                seen_outputs[files_out] = name
 
-    file_list = create_file_list(source_dir, include, exclude, ignore)
-    index_config = config["index"]
-    pages = []
-    for relative_path, filepath in file_list.items():
+    built = []
+    failed = []
+    for pos, (name, config) in enumerate(selected):
+        is_first = pos == 0
+        apply_cli = is_first
+        if not is_first and (args.output is not None or args.source is not None):
+            log.warning(f"CLI -o/-s apply to the first selected index ('{selected[0][0]}') only; "
+                        f"index '{name}' uses its configured paths")
         try:
-            pages.append(Page(relative_path, filepath, preprocess_html_file(filepath, index_config)))
+            resolved = resolve_index(config, cli_source=args.source, cli_output=args.output,
+                                     apply_cli=apply_cli)
+            source_dir = resolved["source_dir"]
+            output_dir = resolved["output_dir"]
+            log.info(f"[{name}] Starting Pagefind indexing for '{source_dir}'...")
+            log.info(f"[{name}] Output directory: '{output_dir}'")
+            log.info(f"Using configuration from: '{args.config}'")
+            log.info(f"[{name}] URL handling strategy: '{resolved['url_handling']}'")
+
+            file_list = create_file_list(source_dir, resolved["include"],
+                                         resolved["exclude"], resolved["ignore"])
+            pages = []
+            for relative_path, filepath in file_list.items():
+                try:
+                    pages.append(Page(relative_path, filepath,
+                                      preprocess_html_file(filepath, resolved["index_config"])))
+                except Exception as e:
+                    log.error(f"Error preprocessing file {filepath}: {e}")
+            asyncio.run(index(pages, output_dir, resolved["url_handling"],
+                              resolved["pagefind_config"]))
+            built.append(name)
         except Exception as e:
-            log.error(f"Error preprocessing file {filepath}: {e}")
-    asyncio.run(index(pages, output_dir, url_handling, pagefind_config))
+            failed.append(name)
+            log.error(f"Index '{name}' failed: {e}")
+
+    if built:
+        log.info(f"Built {len(built)} index(es): {', '.join(built)}")
+    if failed:
+        log.error(f"Failed {len(failed)} index(es): {', '.join(failed)}")
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
     try:
         print("Starting indexer")
-        main()
+        sys.exit(main() or 0)
     except KeyboardInterrupt:
         log.info("Indexer stopped by user (Ctrl+C).")

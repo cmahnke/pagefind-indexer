@@ -35,6 +35,20 @@ content:
 #pagefind:
 #  max_fragments: 1000
 #  keep_index_url: true
+# Multiple indexes in one file: add more YAML documents (--- separated),
+# each a full config with its own files.output, e.g.:
+# ---
+# name: docs-de
+# files:
+#   source: docs-de
+#   output: docs-de/pagefind   # defaults to <source>/pagefind when omitted
+# content:
+#   ignore:
+#     - "<meta http-equiv=\"refresh\" content=\"0; url="
+# index:
+#   body:
+#     - .content-container
+# Select one with: pagefind-indexer -c pagefind-index.yaml --index docs-de
 index:
 # Tagging attributes
   body:

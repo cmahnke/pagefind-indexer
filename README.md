@@ -13,7 +13,7 @@ repository and are kept in sync by shared parity tests:
 ## Docs
 
 * [CLI Arguments](./docs/cli.md)
-* [Configuration Guide](./docs/config.md)
+* [Configuration Guide](./docs/config.md) — including multiple named indexes per config file (multi-document YAML or `indexes:` list), each with its own `files.output` directory, selectable via `--index NAME`
 
 See also:
 * https://christianmahnke.de/en/post/configure-pagefind/
