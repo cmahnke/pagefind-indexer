@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic PAGE fixture (Transkribus shape) WITH word level:
+     real exports in archive/page-xml/ carry TextLine only. -->
+<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15 http://schema.primaresearch.org/PAGE/gts/pagecontent/2013-07-15/pagecontent.xsd">
+  <Metadata>
+    <Creator>fixture</Creator>
+  </Metadata>
+  <Page imageFilename="page001.jpg" imageWidth="3199" imageHeight="4776">
+    <TextRegion id="region_1" type="paragraph">
+      <Coords points="100,100 900,100 900,300 100,300"/>
+      <TextLine id="line_1">
+        <Coords points="100,100 900,100 900,180 100,180"/>
+        <TextEquiv><Unicode>Hello fixture world</Unicode></TextEquiv>
+        <Word id="w1">
+          <Coords points="100,110 300,110 300,170 100,170"/>
+          <TextEquiv><Unicode>Hello</Unicode></TextEquiv>
+        </Word>
+        <Word id="w2">
+          <Coords points="320,110 560,110 560,170 320,170"/>
+          <TextEquiv><Unicode>fixture</Unicode></TextEquiv>
+        </Word>
+        <Word id="w3">
+          <Coords points="580,110 880,110 880,170 580,170"/>
+          <TextEquiv><Unicode>world</Unicode></TextEquiv>
+        </Word>
+      </TextLine>
+      <TextLine id="line_2">
+        <Coords points="100,220 700,220 700,290 100,290"/>
+        <TextEquiv><Unicode>Darlingerode handwritten</Unicode></TextEquiv>
+      </TextLine>
+    </TextRegion>
+  </Page>
+</PcGts>

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { log } from "./log.js";
 import { typeFn, variants } from "./wikidata.js";
 import { gndType, gndVariants } from "./gnd.js";
+import { germanDate, normalize } from "./facets.js";
 import type {
   EnrichmentFunction,
   EnrichmentNode,
@@ -379,6 +380,10 @@ export const enrichmentFunctions: Record<string, EnrichmentFunction> = {
     gndType(node, (attribute as string | null | undefined) ?? "data-gnd-entity", (lang as string | undefined) ?? "de"),
   gnd_variants: (node, attribute, lang) =>
     gndVariants(node, (attribute as string | null | undefined) ?? "data-gnd-entity", (lang as string | undefined) ?? "de"),
+  normalize: (node, attribute) =>
+    normalize(node, (attribute as string | null | undefined) ?? null),
+  german_date: (node, attribute, mode) =>
+    germanDate(node, (attribute as string | null | undefined) ?? null, (mode as string | undefined) ?? "iso"),
   generate_css_selector: (node) => {
     const adapted = node as EnrichmentNode & { _el: Element; _$: cheerio.CheerioAPI };
     if (!adapted._el || !adapted._$) return null;
@@ -459,6 +464,7 @@ function pythonStr(v: unknown): string {
  * extract(node, attribute=None, pattern=None, ignore_unchanged=False),
  * type/variants(node, attribute="data-wikidata-entity", lang="en"),
  * gnd_type/gnd_variants(node, attribute="data-gnd-entity", lang="de"),
+ * normalize(node, attribute=None), german_date(node, attribute=None, mode="iso"),
  * generate_css_selector(node).
  */
 const BUILTIN_KWARGS_BINDING: Record<
@@ -474,6 +480,8 @@ const BUILTIN_KWARGS_BINDING: Record<
   variants: (keyword) => [keyword.attribute ?? "data-wikidata-entity", keyword.lang ?? "en"],
   gnd_type: (keyword) => [keyword.attribute ?? "data-gnd-entity", keyword.lang ?? "de"],
   gnd_variants: (keyword) => [keyword.attribute ?? "data-gnd-entity", keyword.lang ?? "de"],
+  normalize: (keyword) => [keyword.attribute ?? null],
+  german_date: (keyword) => [keyword.attribute ?? null, keyword.mode ?? "iso"],
   generate_css_selector: () => [],
 };
 

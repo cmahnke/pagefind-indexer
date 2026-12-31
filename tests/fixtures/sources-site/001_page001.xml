@@ -1,0 +1,177 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xmlns:ocr="http://christianmahnke.de/namespaces/tei-ocr/" xml:id="kundenbuch-page001">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Kundenbuch, page page001 (OCR/HTR transcription)</title>
+        <respStmt>
+          <resp>OCR/HTR with word-level coordinates</resp>
+          <name>doctrv1.1.0-db_resnet50-parseq</name>
+        </respStmt>
+        <respStmt>
+          <resp>Transcription correction in Label Studio</resp>
+          <name>Label Studio (annotation interface)</name>
+        </respStmt>
+      </titleStmt>
+      <publicationStmt>
+        <p>Unpublished research data.</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>Scan page001.jpg, 3199 x 4776 px, 600 dpi; transcription from Label Studio annotation data.</p>
+      </sourceDesc>
+    </fileDesc>
+    <encodingDesc>
+      <editorialDecl>
+        <correction>
+          <p>Text and word coordinates originate from automatic OCR (docTR) and were manually reviewed and corrected in Label Studio where available.</p>
+        </correction>
+        <normalization>
+          <p>Recognition confidence is encoded as @cert on word zones and word tokens (high &gt;= 0.9, medium &gt;= 0.6, low otherwise); the exact probability is carried by the ocr:conf attribute in the namespace http://christianmahnke.de/namespaces/tei-ocr/ (documented at that URL).</p>
+        </normalization>
+      </editorialDecl>
+      <tagsDecl>
+        <namespace name="http://christianmahnke.de/namespaces/tei-ocr/">
+          <tagUsage gi="conf" occurs="41">The ocr:conf attribute records the exact recognition confidence (decimal 0-1) of an OCR/HTR word; it complements the categorical @cert and appears on word zones and word tokens.</tagUsage>
+        </namespace>
+      </tagsDecl>
+      <appInfo>
+        <application ident="doctr" version="1.1.0" xml:id="doctr">
+          <label>docTR OCR (db_resnet50 detection, parseq recognition)</label>
+        </application>
+        <application ident="label-studio" version="1.23.0" xml:id="labelstudio">
+          <label>Label Studio OCR correction interface</label>
+        </application>
+      </appInfo>
+    </encodingDesc>
+    <revisionDesc>
+      <change when="2026-09-14">Generated from Label Studio annotation data (41 words).</change>
+    </revisionDesc>
+  </teiHeader>
+  <facsimile>
+    <surface ulx="0" uly="0" lrx="3199" lry="4776" xml:id="surf-page001">
+      <graphic url="images/page001.jpg" width="3199px" height="4776px"/>
+      <zone type="line" points="667,1094 2163,1094 2163,1293 667,1293" xml:id="p001-l001">
+        <zone type="word" points="667,1194 914,1194 914,1283 667,1283" xml:id="p001-w001" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Name</zone>
+        <zone type="word" points="923,1189 1077,1189 1077,1283 923,1283" xml:id="p001-w002" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">des</zone>
+        <zone type="word" points="1077,1189 1348,1189 1348,1278 1077,1278" xml:id="p001-w003" subtype="Text" cert="high" ocr:conf="0.9990" resp="#labelstudio">Vst.-Ltr.</zone>
+        <zone type="word" points="1616,1094 2163,1094 2163,1293 1616,1293" xml:id="p001-w004" subtype="Handwriting" resp="#labelstudio"/>
+      </zone>
+      <zone type="line" points="667,1278 2896,1278 2896,1520 667,1520" xml:id="p001-l002">
+        <zone type="word" points="667,1404 1572,1404 1572,1506 667,1506" xml:id="p001-w005" subtype="Text" cert="high" ocr:conf="0.9999" resp="#labelstudio">Anschrift/Verkaufsstelle</zone>
+        <zone type="word" points="1911,1302 2083,1302 2083,1454 1911,1454" xml:id="p001-w006" subtype="Stamp" resp="#labelstudio"/>
+        <zone type="word" points="2113,1278 2414,1278 2414,1422 2113,1422" xml:id="p001-w007" subtype="Stamp" cert="high" ocr:conf="0.9998" resp="#labelstudio">0720</zone>
+        <zone type="word" points="2127,1446 2601,1446 2601,1520 2127,1520" xml:id="p001-w008" subtype="Stamp" cert="medium" ocr:conf="0.8172" resp="#labelstudio">Kaufhalle</zone>
+        <zone type="word" points="2430,1292 2589,1292 2589,1423 2430,1423" xml:id="p001-w009" subtype="Stamp" cert="high" ocr:conf="0.9946" resp="#labelstudio">69</zone>
+        <zone type="word" points="2603,1278 2896,1278 2896,1423 2603,1423" xml:id="p001-w010" subtype="Stamp" cert="high" ocr:conf="0.9999" resp="#labelstudio">0330</zone>
+      </zone>
+      <zone type="line" points="2117,1534 2956,1534 2956,1651 2117,1651" xml:id="p001-l003">
+        <zone type="word" points="2117,1534 2360,1534 2360,1642 2117,1642" xml:id="p001-w011" subtype="Stamp" cert="high" ocr:conf="1.0000" resp="#labelstudio">3701</zone>
+        <zone type="word" points="2364,1534 2956,1534 2956,1651 2364,1651" xml:id="p001-w012" subtype="Stamp" cert="high" ocr:conf="0.9899" resp="#labelstudio">Darlingerode</zone>
+      </zone>
+      <zone type="line" points="671,1614 2992,1614 2992,1945 671,1945" xml:id="p001-l004">
+        <zone type="word" points="671,1628 905,1628 905,1702 671,1702" xml:id="p001-w013" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Name</zone>
+        <zone type="word" points="928,1623 1072,1623 1072,1702 928,1702" xml:id="p001-w014" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">des</zone>
+        <zone type="word" points="1086,1618 1348,1618 1348,1707 1086,1707" xml:id="p001-w015" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Leiters</zone>
+        <zone type="word" points="1217,1684 1823,1684 1823,1945 1217,1945" xml:id="p001-w016" subtype="Handwriting" cert="high" ocr:conf="0.9177" resp="#labelstudio">Schmidt</zone>
+        <zone type="word" points="1357,1614 1520,1614 1520,1712 1357,1712" xml:id="p001-w017" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">des</zone>
+        <zone type="word" points="1530,1614 2262,1614 2262,1716 1530,1716" xml:id="p001-w018" subtype="Text" cert="high" ocr:conf="0.9900" resp="#labelstudio">Handelsbetriebes;</zone>
+        <zone type="word" points="2123,1680 2261,1680 2261,1780 2123,1780" xml:id="p001-w019" subtype="Text" cert="high" ocr:conf="0.9982" resp="#labelstudio">Tel.</zone>
+        <zone type="word" points="2262,1665 2784,1665 2784,1782 2262,1782" xml:id="p001-w020" subtype="Stamp" cert="high" ocr:conf="0.9999" resp="#labelstudio">Wernigerode</zone>
+        <zone type="word" points="2804,1667 2992,1667 2992,1766 2804,1766" xml:id="p001-w021" subtype="Text" resp="#labelstudio">3022</zone>
+      </zone>
+      <zone type="line" points="671,1894 1837,1894 1837,2215 671,2215" xml:id="p001-l005">
+        <zone type="word" points="671,2010 1021,2010 1021,2099 671,2099" xml:id="p001-w022" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Anschrift:</zone>
+        <zone type="word" points="1203,1894 1837,1894 1837,2215 1203,2215" xml:id="p001-w023" subtype="Handwriting" cert="medium" ocr:conf="0.8757" resp="#labelstudio">Ilsenbg</zone>
+      </zone>
+      <zone type="line" points="671,2159 1987,2159 1987,2365 671,2365" xml:id="p001-l006">
+        <zone type="word" points="671,2229 1320,2229 1320,2313 671,2313" xml:id="p001-w024" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Telefonnummer:</zone>
+        <zone type="word" points="1669,2159 1987,2159 1987,2365 1669,2365" xml:id="p001-w025" subtype="Handwriting" cert="high" ocr:conf="0.9999" resp="#labelstudio">252</zone>
+      </zone>
+      <zone type="line" points="667,2435 2812,2435 2812,2533 667,2533" xml:id="p001-l007">
+        <zone type="word" points="667,2439 1002,2439 1002,2523 667,2523" xml:id="p001-w026" subtype="Text" cert="high" ocr:conf="0.9999" resp="#labelstudio">Anschrift</zone>
+        <zone type="word" points="1007,2435 1161,2435 1161,2528 1007,2528" xml:id="p001-w027" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">der</zone>
+        <zone type="word" points="1156,2435 1324,2435 1324,2528 1156,2528" xml:id="p001-w028" subtype="Text" cert="high" ocr:conf="0.9987" resp="#labelstudio">Abt.</zone>
+        <zone type="word" points="1334,2439 1632,2439 1632,2528 1334,2528" xml:id="p001-w029" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Handel</zone>
+        <zone type="word" points="1637,2435 1809,2435 1809,2528 1637,2528" xml:id="p001-w030" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">und</zone>
+        <zone type="word" points="1805,2444 2257,2444 2257,2533 1805,2533" xml:id="p001-w031" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Versorgung</zone>
+        <zone type="word" points="2280,2439 2425,2439 2425,2519 2280,2519" xml:id="p001-w032" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">des</zone>
+        <zone type="word" points="2444,2444 2654,2444 2654,2519 2444,2519" xml:id="p001-w033" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Rates</zone>
+        <zone type="word" points="2668,2439 2812,2439 2812,2519 2668,2519" xml:id="p001-w034" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">des</zone>
+      </zone>
+      <zone type="line" points="671,2537 1753,2537 1753,2826 671,2826" xml:id="p001-l008">
+        <zone type="word" points="671,2547 979,2547 979,2631 671,2631" xml:id="p001-w035" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Kreises:</zone>
+        <zone type="word" points="1366,2537 1753,2537 1753,2826 1366,2826" xml:id="p001-w036" subtype="Handwriting" cert="medium" ocr:conf="0.8347" resp="#labelstudio">Wgd.</zone>
+      </zone>
+      <zone type="line" points="671,2859 1320,2859 1320,2943 671,2943" xml:id="p001-l009">
+        <zone type="word" points="671,2859 1320,2859 1320,2943 671,2943" xml:id="p001-w037" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">Telefonnummer:</zone>
+      </zone>
+      <zone type="line" points="671,3064 2439,3064 2439,3162 671,3162" xml:id="p001-l010">
+        <zone type="word" points="671,3069 1002,3069 1002,3153 671,3153" xml:id="p001-w038" subtype="Text" cert="high" ocr:conf="0.9999" resp="#labelstudio">Anschrift</zone>
+        <zone type="word" points="1021,3069 1166,3069 1166,3148 1021,3148" xml:id="p001-w039" subtype="Text" cert="high" ocr:conf="1.0000" resp="#labelstudio">der</zone>
+        <zone type="word" points="1175,3064 2439,3064 2439,3162 1175,3162" xml:id="p001-w040" subtype="Text" cert="high" ocr:conf="0.9976" resp="#labelstudio">Arbeiter-und-Bauern-Inspektion:</zone>
+      </zone>
+      <zone type="line" points="676,3465 1315,3465 1315,3535 676,3535" xml:id="p001-l011">
+        <zone type="word" points="676,3465 1315,3465 1315,3535 676,3535" xml:id="p001-w041" subtype="Text" cert="high" ocr:conf="0.9990" resp="#labelstudio">Telefonnummer:</zone>
+      </zone>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <div type="page" facs="#surf-page001" n="001_page001">
+        <p>
+          <w facs="#p001-w001" cert="high" ocr:conf="1.0000">Name</w>
+          <w facs="#p001-w002" cert="high" ocr:conf="1.0000">des</w>
+          <w facs="#p001-w003" cert="high" ocr:conf="0.9990">Vst.-Ltr.</w>
+          <w facs="#p001-w004"/>
+          <lb/>
+          <w facs="#p001-w005" cert="high" ocr:conf="0.9999">Anschrift/Verkaufsstelle</w>
+          <w facs="#p001-w006"/>
+          <w facs="#p001-w007" cert="high" ocr:conf="0.9998">0720</w>
+          <w facs="#p001-w008" cert="medium" ocr:conf="0.8172">Kaufhalle</w>
+          <w facs="#p001-w009" cert="high" ocr:conf="0.9946">69</w>
+          <w facs="#p001-w010" cert="high" ocr:conf="0.9999">0330</w>
+          <lb/>
+          <w facs="#p001-w011" cert="high" ocr:conf="1.0000">3701</w>
+          <w facs="#p001-w012" cert="high" ocr:conf="0.9899">Darlingerode</w>
+          <lb/>
+          <w facs="#p001-w013" cert="high" ocr:conf="1.0000">Name</w>
+          <w facs="#p001-w014" cert="high" ocr:conf="1.0000">des</w>
+          <w facs="#p001-w015" cert="high" ocr:conf="1.0000">Leiters</w>
+          <w facs="#p001-w016" cert="high" ocr:conf="0.9177">Schmidt</w>
+          <w facs="#p001-w017" cert="high" ocr:conf="1.0000">des</w>
+          <w facs="#p001-w018" cert="high" ocr:conf="0.9900">Handelsbetriebes;</w>
+          <w facs="#p001-w019" cert="high" ocr:conf="0.9982">Tel.</w>
+          <w facs="#p001-w020" cert="high" ocr:conf="0.9999">Wernigerode</w>
+          <w facs="#p001-w021">3022</w>
+          <lb/>
+          <w facs="#p001-w022" cert="high" ocr:conf="1.0000">Anschrift:</w>
+          <w facs="#p001-w023" cert="medium" ocr:conf="0.8757">Ilsenbg</w>
+          <lb/>
+          <w facs="#p001-w024" cert="high" ocr:conf="1.0000">Telefonnummer:</w>
+          <w facs="#p001-w025" cert="high" ocr:conf="0.9999">252</w>
+          <lb/>
+          <w facs="#p001-w026" cert="high" ocr:conf="0.9999">Anschrift</w>
+          <w facs="#p001-w027" cert="high" ocr:conf="1.0000">der</w>
+          <w facs="#p001-w028" cert="high" ocr:conf="0.9987">Abt.</w>
+          <w facs="#p001-w029" cert="high" ocr:conf="1.0000">Handel</w>
+          <w facs="#p001-w030" cert="high" ocr:conf="1.0000">und</w>
+          <w facs="#p001-w031" cert="high" ocr:conf="1.0000">Versorgung</w>
+          <w facs="#p001-w032" cert="high" ocr:conf="1.0000">des</w>
+          <w facs="#p001-w033" cert="high" ocr:conf="1.0000">Rates</w>
+          <w facs="#p001-w034" cert="high" ocr:conf="1.0000">des</w>
+          <lb/>
+          <w facs="#p001-w035" cert="high" ocr:conf="1.0000">Kreises:</w>
+          <w facs="#p001-w036" cert="medium" ocr:conf="0.8347">Wgd.</w>
+          <lb/>
+          <w facs="#p001-w037" cert="high" ocr:conf="1.0000">Telefonnummer:</w>
+          <lb/>
+          <w facs="#p001-w038" cert="high" ocr:conf="0.9999">Anschrift</w>
+          <w facs="#p001-w039" cert="high" ocr:conf="1.0000">der</w>
+          <w facs="#p001-w040" cert="high" ocr:conf="0.9976">Arbeiter-und-Bauern-Inspektion:</w>
+          <lb/>
+          <w facs="#p001-w041" cert="high" ocr:conf="0.9990">Telefonnummer:</w>
+        </p>
+      </div>
+    </body>
+  </text>
+</TEI>

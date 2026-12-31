@@ -1,0 +1,967 @@
+{
+ "pages": [
+  {
+   "relativePath": "page-words_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,80\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:100,110,200,60;320,110,240,60;580,110,300,60\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page-words_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,220,600,70\"></span>\n  <span data-pagefind-meta=\"words:\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:\"></span>\n  \n  <h1>page-words</h1>\n  <p>Darlingerode handwritten</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page-words_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – region_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,190\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  <span data-pagefind-meta=\"para:region_1\"></span>\n  <span data-pagefind-meta=\"lines:line_1,line_2\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world Darlingerode handwritten</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,1496,199\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr.</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l002</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1278,2229,242\"></span>\n  <span data-pagefind-meta=\"words:p001-w005,p001-w007,p001-w008,p001-w009,p001-w010\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l003.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l003</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:2117,1534,839,117\"></span>\n  <span data-pagefind-meta=\"words:p001-w011,p001-w012\"></span>\n  <span data-pagefind-meta=\"wordxywh:2117,1534,243,108;2364,1534,592,117\"></span>\n  <span data-pagefind-meta=\"wordtexts:3701|Darlingerode\"></span>\n  \n  <h1>page001</h1>\n  <p>3701 Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l004.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l004</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1614,2321,331\"></span>\n  <span data-pagefind-meta=\"words:p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l005.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l005</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1894,1166,321\"></span>\n  <span data-pagefind-meta=\"words:p001-w022,p001-w023\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2010,350,89;1203,1894,634,321\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift:|Ilsenbg\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift: Ilsenbg</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l006.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l006</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2159,1316,206\"></span>\n  <span data-pagefind-meta=\"words:p001-w024,p001-w025\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2229,649,84;1669,2159,318,206\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:|252\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer: 252</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l007.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l007</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,2435,2145,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Abt. Handel und Versorgung des Rates des</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l008.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l008</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2537,1082,289\"></span>\n  <span data-pagefind-meta=\"words:p001-w035,p001-w036\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2547,308,84;1366,2537,387,289\"></span>\n  <span data-pagefind-meta=\"wordtexts:Kreises:|Wgd.\"></span>\n  \n  <h1>page001</h1>\n  <p>Kreises: Wgd.</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l009.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l009</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"words:p001-w037\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l010.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l010</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,3064,1768,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w038,p001-w039,p001-w040\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,3069,331,84;1021,3069,145,79;1175,3064,1264,98\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Arbeiter-und-Bauern-Inspektion:\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Arbeiter-und-Bauern-Inspektion:</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_l011.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l011</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"words:p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page001_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – page001-para001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,2325,2441\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003,p001-w005,p001-w007,p001-w008,p001-w009,p001-w010,p001-w011,p001-w012,p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021,p001-w022,p001-w023,p001-w024,p001-w025,p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034,p001-w035,p001-w036,p001-w037,p001-w038,p001-w039,p001-w040,p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89;667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145;2117,1534,243,108;2364,1534,592,117;671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99;671,2010,350,89;1203,1894,634,321;671,2229,649,84;1669,2159,318,206;667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80;671,2547,308,84;1366,2537,387,289;671,2859,649,84;671,3069,331,84;1021,3069,145,79;1175,3064,1264,98;676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.|Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330|3701|Darlingerode|Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022|Anschrift:|Ilsenbg|Telefonnummer:|252|Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des|Kreises:|Wgd.|Telefonnummer:|Anschrift|der|Arbeiter-und-Bauern-Inspektion:|Telefonnummer:\"></span>\n  <span data-pagefind-meta=\"para:page001-para001\"></span>\n  <span data-pagefind-meta=\"lines:p001-l001,p001-l002,p001-l003,p001-l004,p001-l005,p001-l006,p001-l007,p001-l008,p001-l009,p001-l010,p001-l011\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr. Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330 3701 Darlingerode Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022 Anschrift: Ilsenbg Telefonnummer: 252 Anschrift der Abt. Handel und Versorgung des Rates des Kreises: Wgd. Telefonnummer: Anschrift der Arbeiter-und-Bauern-Inspektion: Telefonnummer:</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,60\"></span>\n  <span data-pagefind-meta=\"words:w1,w2\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,160,720,60\"></span>\n  <span data-pagefind-meta=\"words:w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Darlingerode\"></span>\n  \n  <h1>sample</h1>\n  <p>Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – block1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,160\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50;40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|Darlingerode\"></span>\n  <span data-pagefind-meta=\"para:block1\"></span>\n  <span data-pagefind-meta=\"lines:l1,l2\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture Darlingerode</p>\n</body>\n</html>\n"
+  }
+ ],
+ "records": {
+  "page-words.json": {
+   "canvas": {
+    "id": "page-words",
+    "width": 3199,
+    "height": 4776
+   },
+   "source": {
+    "format": "page",
+    "file": "page-words.xml"
+   },
+   "lines": [
+    {
+     "id": "line_1",
+     "paraId": "region_1",
+     "text": "Hello fixture world",
+     "bbox": [
+      100,
+      100,
+      800,
+      80
+     ],
+     "source": {
+      "nativeId": "line_1"
+     },
+     "words": [
+      {
+       "id": "w1",
+       "text": "Hello",
+       "bbox": [
+        100,
+        110,
+        200,
+        60
+       ],
+       "source": {
+        "nativeId": "w1"
+       }
+      },
+      {
+       "id": "w2",
+       "text": "fixture",
+       "bbox": [
+        320,
+        110,
+        240,
+        60
+       ],
+       "source": {
+        "nativeId": "w2"
+       }
+      },
+      {
+       "id": "w3",
+       "text": "world",
+       "bbox": [
+        580,
+        110,
+        300,
+        60
+       ],
+       "source": {
+        "nativeId": "w3"
+       }
+      }
+     ]
+    },
+    {
+     "id": "line_2",
+     "paraId": "region_1",
+     "text": "Darlingerode handwritten",
+     "bbox": [
+      100,
+      220,
+      600,
+      70
+     ],
+     "source": {
+      "nativeId": "line_2"
+     },
+     "words": []
+    }
+   ]
+  },
+  "page001.json": {
+   "canvas": {
+    "id": "page001",
+    "width": 3199,
+    "height": 4776
+   },
+   "source": {
+    "format": "tei",
+    "file": "001_page001.xml"
+   },
+   "lines": [
+    {
+     "id": "p001-l001",
+     "paraId": "page001-para001",
+     "text": "Name des Vst.-Ltr.",
+     "bbox": [
+      667,
+      1094,
+      1496,
+      199
+     ],
+     "source": {
+      "nativeId": "p001-l001"
+     },
+     "words": [
+      {
+       "id": "p001-w001",
+       "text": "Name",
+       "bbox": [
+        667,
+        1194,
+        247,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w001"
+       }
+      },
+      {
+       "id": "p001-w002",
+       "text": "des",
+       "bbox": [
+        923,
+        1189,
+        154,
+        94
+       ],
+       "source": {
+        "nativeId": "p001-w002"
+       }
+      },
+      {
+       "id": "p001-w003",
+       "text": "Vst.-Ltr.",
+       "bbox": [
+        1077,
+        1189,
+        271,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w003"
+       }
+      },
+      {
+       "id": "p001-w004",
+       "text": "",
+       "bbox": [
+        1616,
+        1094,
+        547,
+        199
+       ],
+       "source": {
+        "nativeId": "p001-w004"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l002",
+     "paraId": "page001-para001",
+     "text": "Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330",
+     "bbox": [
+      667,
+      1278,
+      2229,
+      242
+     ],
+     "source": {
+      "nativeId": "p001-l002"
+     },
+     "words": [
+      {
+       "id": "p001-w005",
+       "text": "Anschrift/Verkaufsstelle",
+       "bbox": [
+        667,
+        1404,
+        905,
+        102
+       ],
+       "source": {
+        "nativeId": "p001-w005"
+       }
+      },
+      {
+       "id": "p001-w006",
+       "text": "",
+       "bbox": [
+        1911,
+        1302,
+        172,
+        152
+       ],
+       "source": {
+        "nativeId": "p001-w006"
+       }
+      },
+      {
+       "id": "p001-w007",
+       "text": "0720",
+       "bbox": [
+        2113,
+        1278,
+        301,
+        144
+       ],
+       "source": {
+        "nativeId": "p001-w007"
+       }
+      },
+      {
+       "id": "p001-w008",
+       "text": "Kaufhalle",
+       "bbox": [
+        2127,
+        1446,
+        474,
+        74
+       ],
+       "source": {
+        "nativeId": "p001-w008"
+       }
+      },
+      {
+       "id": "p001-w009",
+       "text": "69",
+       "bbox": [
+        2430,
+        1292,
+        159,
+        131
+       ],
+       "source": {
+        "nativeId": "p001-w009"
+       }
+      },
+      {
+       "id": "p001-w010",
+       "text": "0330",
+       "bbox": [
+        2603,
+        1278,
+        293,
+        145
+       ],
+       "source": {
+        "nativeId": "p001-w010"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l003",
+     "paraId": "page001-para001",
+     "text": "3701 Darlingerode",
+     "bbox": [
+      2117,
+      1534,
+      839,
+      117
+     ],
+     "source": {
+      "nativeId": "p001-l003"
+     },
+     "words": [
+      {
+       "id": "p001-w011",
+       "text": "3701",
+       "bbox": [
+        2117,
+        1534,
+        243,
+        108
+       ],
+       "source": {
+        "nativeId": "p001-w011"
+       }
+      },
+      {
+       "id": "p001-w012",
+       "text": "Darlingerode",
+       "bbox": [
+        2364,
+        1534,
+        592,
+        117
+       ],
+       "source": {
+        "nativeId": "p001-w012"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l004",
+     "paraId": "page001-para001",
+     "text": "Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022",
+     "bbox": [
+      671,
+      1614,
+      2321,
+      331
+     ],
+     "source": {
+      "nativeId": "p001-l004"
+     },
+     "words": [
+      {
+       "id": "p001-w013",
+       "text": "Name",
+       "bbox": [
+        671,
+        1628,
+        234,
+        74
+       ],
+       "source": {
+        "nativeId": "p001-w013"
+       }
+      },
+      {
+       "id": "p001-w014",
+       "text": "des",
+       "bbox": [
+        928,
+        1623,
+        144,
+        79
+       ],
+       "source": {
+        "nativeId": "p001-w014"
+       }
+      },
+      {
+       "id": "p001-w015",
+       "text": "Leiters",
+       "bbox": [
+        1086,
+        1618,
+        262,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w015"
+       }
+      },
+      {
+       "id": "p001-w016",
+       "text": "Schmidt",
+       "bbox": [
+        1217,
+        1684,
+        606,
+        261
+       ],
+       "source": {
+        "nativeId": "p001-w016"
+       }
+      },
+      {
+       "id": "p001-w017",
+       "text": "des",
+       "bbox": [
+        1357,
+        1614,
+        163,
+        98
+       ],
+       "source": {
+        "nativeId": "p001-w017"
+       }
+      },
+      {
+       "id": "p001-w018",
+       "text": "Handelsbetriebes;",
+       "bbox": [
+        1530,
+        1614,
+        732,
+        102
+       ],
+       "source": {
+        "nativeId": "p001-w018"
+       }
+      },
+      {
+       "id": "p001-w019",
+       "text": "Tel.",
+       "bbox": [
+        2123,
+        1680,
+        138,
+        100
+       ],
+       "source": {
+        "nativeId": "p001-w019"
+       }
+      },
+      {
+       "id": "p001-w020",
+       "text": "Wernigerode",
+       "bbox": [
+        2262,
+        1665,
+        522,
+        117
+       ],
+       "source": {
+        "nativeId": "p001-w020"
+       }
+      },
+      {
+       "id": "p001-w021",
+       "text": "3022",
+       "bbox": [
+        2804,
+        1667,
+        188,
+        99
+       ],
+       "source": {
+        "nativeId": "p001-w021"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l005",
+     "paraId": "page001-para001",
+     "text": "Anschrift: Ilsenbg",
+     "bbox": [
+      671,
+      1894,
+      1166,
+      321
+     ],
+     "source": {
+      "nativeId": "p001-l005"
+     },
+     "words": [
+      {
+       "id": "p001-w022",
+       "text": "Anschrift:",
+       "bbox": [
+        671,
+        2010,
+        350,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w022"
+       }
+      },
+      {
+       "id": "p001-w023",
+       "text": "Ilsenbg",
+       "bbox": [
+        1203,
+        1894,
+        634,
+        321
+       ],
+       "source": {
+        "nativeId": "p001-w023"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l006",
+     "paraId": "page001-para001",
+     "text": "Telefonnummer: 252",
+     "bbox": [
+      671,
+      2159,
+      1316,
+      206
+     ],
+     "source": {
+      "nativeId": "p001-l006"
+     },
+     "words": [
+      {
+       "id": "p001-w024",
+       "text": "Telefonnummer:",
+       "bbox": [
+        671,
+        2229,
+        649,
+        84
+       ],
+       "source": {
+        "nativeId": "p001-w024"
+       }
+      },
+      {
+       "id": "p001-w025",
+       "text": "252",
+       "bbox": [
+        1669,
+        2159,
+        318,
+        206
+       ],
+       "source": {
+        "nativeId": "p001-w025"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l007",
+     "paraId": "page001-para001",
+     "text": "Anschrift der Abt. Handel und Versorgung des Rates des",
+     "bbox": [
+      667,
+      2435,
+      2145,
+      98
+     ],
+     "source": {
+      "nativeId": "p001-l007"
+     },
+     "words": [
+      {
+       "id": "p001-w026",
+       "text": "Anschrift",
+       "bbox": [
+        667,
+        2439,
+        335,
+        84
+       ],
+       "source": {
+        "nativeId": "p001-w026"
+       }
+      },
+      {
+       "id": "p001-w027",
+       "text": "der",
+       "bbox": [
+        1007,
+        2435,
+        154,
+        93
+       ],
+       "source": {
+        "nativeId": "p001-w027"
+       }
+      },
+      {
+       "id": "p001-w028",
+       "text": "Abt.",
+       "bbox": [
+        1156,
+        2435,
+        168,
+        93
+       ],
+       "source": {
+        "nativeId": "p001-w028"
+       }
+      },
+      {
+       "id": "p001-w029",
+       "text": "Handel",
+       "bbox": [
+        1334,
+        2439,
+        298,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w029"
+       }
+      },
+      {
+       "id": "p001-w030",
+       "text": "und",
+       "bbox": [
+        1637,
+        2435,
+        172,
+        93
+       ],
+       "source": {
+        "nativeId": "p001-w030"
+       }
+      },
+      {
+       "id": "p001-w031",
+       "text": "Versorgung",
+       "bbox": [
+        1805,
+        2444,
+        452,
+        89
+       ],
+       "source": {
+        "nativeId": "p001-w031"
+       }
+      },
+      {
+       "id": "p001-w032",
+       "text": "des",
+       "bbox": [
+        2280,
+        2439,
+        145,
+        80
+       ],
+       "source": {
+        "nativeId": "p001-w032"
+       }
+      },
+      {
+       "id": "p001-w033",
+       "text": "Rates",
+       "bbox": [
+        2444,
+        2444,
+        210,
+        75
+       ],
+       "source": {
+        "nativeId": "p001-w033"
+       }
+      },
+      {
+       "id": "p001-w034",
+       "text": "des",
+       "bbox": [
+        2668,
+        2439,
+        144,
+        80
+       ],
+       "source": {
+        "nativeId": "p001-w034"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l008",
+     "paraId": "page001-para001",
+     "text": "Kreises: Wgd.",
+     "bbox": [
+      671,
+      2537,
+      1082,
+      289
+     ],
+     "source": {
+      "nativeId": "p001-l008"
+     },
+     "words": [
+      {
+       "id": "p001-w035",
+       "text": "Kreises:",
+       "bbox": [
+        671,
+        2547,
+        308,
+        84
+       ],
+       "source": {
+        "nativeId": "p001-w035"
+       }
+      },
+      {
+       "id": "p001-w036",
+       "text": "Wgd.",
+       "bbox": [
+        1366,
+        2537,
+        387,
+        289
+       ],
+       "source": {
+        "nativeId": "p001-w036"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l009",
+     "paraId": "page001-para001",
+     "text": "Telefonnummer:",
+     "bbox": [
+      671,
+      2859,
+      649,
+      84
+     ],
+     "source": {
+      "nativeId": "p001-l009"
+     },
+     "words": [
+      {
+       "id": "p001-w037",
+       "text": "Telefonnummer:",
+       "bbox": [
+        671,
+        2859,
+        649,
+        84
+       ],
+       "source": {
+        "nativeId": "p001-w037"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l010",
+     "paraId": "page001-para001",
+     "text": "Anschrift der Arbeiter-und-Bauern-Inspektion:",
+     "bbox": [
+      671,
+      3064,
+      1768,
+      98
+     ],
+     "source": {
+      "nativeId": "p001-l010"
+     },
+     "words": [
+      {
+       "id": "p001-w038",
+       "text": "Anschrift",
+       "bbox": [
+        671,
+        3069,
+        331,
+        84
+       ],
+       "source": {
+        "nativeId": "p001-w038"
+       }
+      },
+      {
+       "id": "p001-w039",
+       "text": "der",
+       "bbox": [
+        1021,
+        3069,
+        145,
+        79
+       ],
+       "source": {
+        "nativeId": "p001-w039"
+       }
+      },
+      {
+       "id": "p001-w040",
+       "text": "Arbeiter-und-Bauern-Inspektion:",
+       "bbox": [
+        1175,
+        3064,
+        1264,
+        98
+       ],
+       "source": {
+        "nativeId": "p001-w040"
+       }
+      }
+     ]
+    },
+    {
+     "id": "p001-l011",
+     "paraId": "page001-para001",
+     "text": "Telefonnummer:",
+     "bbox": [
+      676,
+      3465,
+      639,
+      70
+     ],
+     "source": {
+      "nativeId": "p001-l011"
+     },
+     "words": [
+      {
+       "id": "p001-w041",
+       "text": "Telefonnummer:",
+       "bbox": [
+        676,
+        3465,
+        639,
+        70
+       ],
+       "source": {
+        "nativeId": "p001-w041"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "sample.json": {
+   "canvas": {
+    "id": "sample",
+    "width": 1000,
+    "height": 1400
+   },
+   "source": {
+    "format": "alto",
+    "file": "sample.alto.xml"
+   },
+   "lines": [
+    {
+     "id": "l1",
+     "paraId": "block1",
+     "text": "Hello fixture",
+     "bbox": [
+      40,
+      60,
+      760,
+      60
+     ],
+     "source": {
+      "nativeId": "l1"
+     },
+     "words": [
+      {
+       "id": "w1",
+       "text": "Hello",
+       "bbox": [
+        40,
+        60,
+        160,
+        50
+       ],
+       "source": {
+        "nativeId": "w1"
+       }
+      },
+      {
+       "id": "w2",
+       "text": "fixture",
+       "bbox": [
+        220,
+        60,
+        210,
+        50
+       ],
+       "source": {
+        "nativeId": "w2"
+       }
+      }
+     ]
+    },
+    {
+     "id": "l2",
+     "paraId": "block1",
+     "text": "Darlingerode",
+     "bbox": [
+      40,
+      160,
+      720,
+      60
+     ],
+     "source": {
+      "nativeId": "l2"
+     },
+     "words": [
+      {
+       "id": "w3",
+       "text": "Darlingerode",
+       "bbox": [
+        40,
+        160,
+        260,
+        50
+       ],
+       "source": {
+        "nativeId": "w3"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

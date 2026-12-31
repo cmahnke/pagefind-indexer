@@ -1,0 +1,145 @@
+# Index mapping: canonical schema first, then per-format bindings into it.
+#
+# Example index mapping for the `sources:` config section (see
+# docs/config.md). The built-in defaults in indexer/segmenter.py and
+# ts/src/segmenter.ts are identical; shipping this file only makes
+# customisation explicit. Paths/records refer to the segmenter output.
+#
+# schema (the contract every adapter must produce):
+#   canvas: {id: stem, width: int > 0, height: int > 0}
+#   line:   {id: str, text: str, bbox: [x, y, w, h] | null, paraId: str}
+#   word:   {id: str, text: str, bbox: [x, y, w, h] | null, lineId: str}
+# Native ids are preserved; missing ids are generated deterministically
+# (<stem>-l<nnn> / <stem>-w<nnnn> by document order). Every fragment is
+# addressable as /canvas/<stem>#xywh=<bbox> plus its structural id.
+#
+# Binding mini-language per field:
+#   xpath: <lxml xpath, local-name() predicates for namespaces>
+#   css:   <cssselect selector> (HTML/hOCR via lxml.html)
+#   "@attr"          element attribute
+#   "Child/@attr"    first matching child's attribute (relative xpath)
+#   "@CONTENT"       attribute used as text (ALTO String)
+#   "self"           element's own text content
+#   "title-bbox"     bbox parsed from title="bbox x0 y0 x1 y1; ..."
+#   {geometryAttrs: {x: HPOS, y: VPOS, w: WIDTH, h: HEIGHT}}  ALTO-style box
+#   {facsLookup: true}  TEI word text via body <w facs="#id"> map
+#   "join-words"     line text assembled from its words
+
+schema:
+  canvas: [id, width, height]
+  line: [id, text, bbox, paraId]
+  word: [id, text, bbox, lineId]
+
+# duplicate-stem precedence when several formats provide the same stem
+precedence: [tei, page, alto, hocr]
+
+formats:
+  tei:
+    detect: {root: TEI}
+    canvas:
+      xpath: "//*[local-name()='facsimile']/*[local-name()='surface'][1]"
+      width: "@lrx"
+      height: "@lry"
+    line:
+      xpath: ".//*[local-name()='zone'][@type='line']"
+      id: "@xml:id"
+      points: "@points"
+      text: "join-words"
+    word:
+      xpath: ".//*[local-name()='zone'][@type='word']"
+      id: "@xml:id"
+      points: "@points"
+      text: {facsLookup: true}
+    bodyWord:
+      xpath: ".//*[local-name()='w']"
+      facsAttr: "facs"
+    paragraph:
+      source: bodyWords   # body <p> elements; words inherit via @facs
+      path: [p]
+
+  page:
+    detect: {root: PcGts}
+    canvas:
+      xpath: "//*[local-name()='Page'][1]"
+      width: "@imageWidth"
+      height: "@imageHeight"
+    line:
+      xpath: ".//*[local-name()='TextLine']"
+      id: "@id"
+      points: "Coords/@points"
+      text: "TextEquiv/Unicode|Unicode"
+    word:
+      xpath: ".//*[local-name()='Word']"
+      id: "@id"
+      points: "Coords/@points"
+      text: "TextEquiv/Unicode|Unicode"
+    paragraph:
+      ancestor: TextRegion
+
+  alto:
+    detect: {root: alto}
+    canvas:
+      xpath: "//*[local-name()='Page'][1]"
+      width: "@WIDTH"
+      height: "@HEIGHT"
+    line:
+      xpath: ".//*[local-name()='TextLine']"
+      id: "@ID"
+      points: {geometryAttrs: {x: HPOS, y: VPOS, w: WIDTH, h: HEIGHT}}
+      text: "join-words"
+    word:
+      xpath: ".//*[local-name()='String']"
+      id: "@ID"
+      points: {geometryAttrs: {x: HPOS, y: VPOS, w: WIDTH, h: HEIGHT}}
+      text: "@CONTENT"
+    paragraph:
+      ancestor: TextBlock
+
+  hocr:
+    detect: {class: ocr_page}
+    canvas:
+      css: ".ocr_page"
+      bboxTitle: true
+    line:
+      css: ".ocr_line"
+      id: "@id"
+      bboxTitle: true
+      text: "join-words"
+    word:
+      css: ".ocrx_word"
+      id: "@id"
+      bboxTitle: true
+      text: "self"
+    paragraph:
+      ancestorClass: ocr_par
+
+# Entity element local-name -> facet key (shared by all formats).
+# A mapping value may also be {key: <facet>, whenAttr: <attr>} for dates.
+entities:
+  persName: person
+  placeName: place
+  settlement: place
+  orgName: org
+  date:
+    key: date
+    whenAttr: when
+
+# Stem derivation from source filenames (indexer + JS manifest builder).
+stem:
+  stripPrefixRegex: '^\d+_'
+  stripSuffixes: [.alto]
+
+# Facet extraction data (consumed by the extraction code in indexer.py;
+# defaults in code mirror these values when the section is absent).
+extraction:
+  facetKeys: [person, place, org, date, year]
+  deriveYearFrom: date
+  months: {januar: 1, februar: 2, märz: 3, april: 4, mai: 5, juni: 6,
+           juli: 7, august: 8, september: 9, oktober: 10, november: 11, dezember: 12}
+  datePatterns:
+    - '(?P<day>\d{1,2})\.\s*(?P<month>Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\w*\s*(?P<year>\d{2,4})'
+    - '(?P<day>\d{1,2})\.(?P<month>\d{1,2})\.(?P<year>\d{2,4})'
+  twoDigitYearPivot: 30
+  normalize: {stripTrailing: ".,;:", stripParentheticalSuffix: true}
+  surnameFallback: {keys: [person], minLength: 4}
+  archiveExclude: [gesamt]

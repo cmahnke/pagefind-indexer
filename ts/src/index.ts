@@ -1,4 +1,17 @@
-export { main, indexPages, parseArgs, resolveIndex, selectIndexes, isPathInside, DEFAULT_INCLUDE } from "./cli.js";
+export {
+  main,
+  indexPages,
+  parseArgs,
+  resolveIndex,
+  selectIndexes,
+  isPathInside,
+  DEFAULT_INCLUDE,
+  normalizeSources,
+  normalizeFacetsConfig,
+  collectFacetCounts,
+  writeFacetsSidecar,
+} from "./cli.js";
+export type { FacetsConfig } from "./cli.js";
 export type { CliArgs, Page, ResolvedIndex } from "./cli.js";
 export {
   ConfigError,
@@ -53,6 +66,42 @@ export {
   normalizeGndId,
   GND_ENDPOINT,
 } from "./gnd.js";
+export {
+  loadIndexMapping,
+  defaultMapping,
+  formatPrecedence,
+  stemOf,
+  polygonBbox,
+  detectFormat,
+  parseDocument,
+  recordsSidecar,
+  lineRecords,
+  paraRecords,
+  renderHtml,
+  segmentSources,
+} from "./segmenter.js";
+export type {
+  SegNode,
+  SegWord,
+  SegLine,
+  ParsedDocument,
+  NormalizedSource,
+  RenderRecord,
+  SegmentedPage,
+} from "./segmenter.js";
+export {
+  FACET_KEYS,
+  DEFAULT_EXTRACTION,
+  extractionConfig,
+  normalizeValue,
+  normalizeForMatch,
+  regexDates,
+  entityElements,
+  extractFacets,
+  normalize,
+  germanDate,
+} from "./facets.js";
+export type { ExtractionConfig, FacetStats } from "./facets.js";
 export type {
   IndexerConfig,
   IndexConfig,

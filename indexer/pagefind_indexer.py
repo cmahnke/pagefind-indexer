@@ -18,9 +18,13 @@ from soupsieve import SelectorSyntaxError
 try:
     from indexer import gnd
     from indexer.gnd import type as gnd_type, variants as gnd_variants
+    from indexer.facets import german_date, normalize
+    from indexer.segmenter import segment_sources
 except ImportError:  # direct script execution (indexer/ on sys.path)
     import gnd
     from gnd import type as gnd_type, variants as gnd_variants
+    from facets import german_date, normalize
+    from segmenter import segment_sources
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 log = logging.getLogger(__name__)
@@ -746,7 +750,84 @@ def preprocess_html_file(filepath, config):
     log.debug(f"HTML after processing:\n{modified_html_content}")
     return modified_html_content
 
-async def index(contents, output_dir, url_handling = "default", pagefind_config = None):
+def _collect_facet_counts(contents):
+    """Count facet values across final page contents.
+
+    Handles both forms Pagefind understands:
+    - `data-pagefind-filter-<key>="value"` attributes (preprocessor output)
+    - `data-pagefind-filter="<key>"` content capture (segmented pages):
+      the attribute value is the facet key, the element text is the value;
+      `"<key>:<value>"` inline form is also recognised. Declaration
+      lists (`key[attr], …` on body elements) are ignored.
+    """
+    from collections import Counter
+
+    counts: dict[str, Counter] = {}
+    for page in contents:
+        soup = BeautifulSoup(page.first(), "html.parser")
+        for el in soup.find_all(True):
+            for attr, val in el.attrs.items():
+                if isinstance(val, list):
+                    val = " ".join(val)
+                if attr.startswith("data-pagefind-filter-"):
+                    key = attr[len("data-pagefind-filter-"):]
+                    counts.setdefault(key, Counter())[str(val)] += 1
+                elif attr == "data-pagefind-filter":
+                    spec = str(val).strip()
+                    if ":" in spec and "[" not in spec.split(":", 1)[0]:
+                        key, value = spec.split(":", 1)
+                        counts.setdefault(key.strip(), Counter())[value.strip()] += 1
+                    elif re.fullmatch(r"[A-Za-z0-9_-]+", spec):
+                        value = el.get_text().strip()
+                        if value:
+                            counts.setdefault(spec, Counter())[value] += 1
+    return counts
+
+
+def _write_facets_sidecar(contents, output_dir, facets_config):
+    """Write <output_dir>/facets.json (opt-in via facets.sidecar)."""
+    counts = _collect_facet_counts(contents)
+    authorities: dict[str, dict] = {}
+    entities_path = (facets_config or {}).get("entities")
+    if entities_path:
+        table = yaml.safe_load(pathlib.Path(entities_path).read_text()) or {}
+        for key, entries in table.items():
+            alias_to_canonical = {}
+            for canonical, entry in (entries or {}).items():
+                authorities.setdefault(key, {})[canonical] = entry
+                for alias in entry.get("aliases", [canonical]):
+                    alias_to_canonical[alias] = canonical
+            if key in counts:
+                folded = counts[key].__class__()
+                for value, count in counts[key].items():
+                    folded[alias_to_canonical.get(value, value)] += count
+                counts[key] = folded
+
+    def facet_entry(key, value, count):
+        entry = {"value": value, "count": count}
+        auth = authorities.get(key, {}).get(value, {})
+        if auth.get("uri"):
+            entry["authority"] = auth.get("authority", "")
+            entry["id"] = auth.get("id", "")
+            entry["uri"] = auth["uri"]
+        if auth.get("wikidata"):
+            entry["wikidata"] = auth["wikidata"]
+        return entry
+
+    facets_data = {
+        key: [
+            facet_entry(key, value, count)
+            for value, count in sorted(counts[key].items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+        for key in sorted(counts)
+    }
+    pathlib.Path(output_dir).mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(output_dir) / "facets.json"
+    out.write_text(json.dumps(facets_data, ensure_ascii=False, indent=1) + "\n")
+    log.info(f"Facets sidecar written to '{out}'")
+
+
+async def index(contents, output_dir, url_handling = "default", pagefind_config = None, facets_config = None):
     # keep_index_url=true keeps the /index.html suffix in result URLs; the
     # default (absent/false) preserves the historical stripping below.
     keep_index_url = bool((pagefind_config or {}).get("keep_index_url"))
@@ -791,6 +872,9 @@ async def index(contents, output_dir, url_handling = "default", pagefind_config 
         await index.write_files(output_path=output_dir)
         log.info("Pagefind indexing complete!")
 
+    if facets_config and facets_config.get("sidecar"):
+        _write_facets_sidecar(contents, output_dir, facets_config)
+
 def _require_mapping(value, label):
     """Section guard (failures-only strictness): `files`/`content`/`index`
     must be mappings. None/list/str/int configs fail today in both impls
@@ -814,6 +898,48 @@ def _path_value(value, label):
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"'{label}' must be a non-empty string path")
     return value
+
+
+def normalize_sources(value):
+    """Normalize the optional `sources:` section (generic segmenter inputs).
+
+    None/absent -> []. Each entry: {dir (required), mapping?, records?,
+    exclude?}. Raises ConfigError on malformed shapes (failures-only
+    strictness, mirroring _require_mapping)."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ConfigError("'sources:' must be a list of mappings")
+    out = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            raise ConfigError("'sources:' entries must be mappings")
+        dir_value = _path_value(entry.get("dir"), "sources.dir")
+        if dir_value is None:
+            raise ConfigError("sources entry requires 'dir'")
+        exclude = entry.get("exclude") or []
+        if not isinstance(exclude, list) or not all(isinstance(x, str) for x in exclude):
+            raise ConfigError("'sources.exclude' must be a list of strings")
+        out.append({
+            "dir": dir_value,
+            "mapping": _path_value(entry.get("mapping"), "sources.mapping"),
+            "records": entry.get("records") is True,
+            "exclude": list(exclude),
+        })
+    return out
+
+
+def normalize_facets_config(value):
+    """Normalize the optional `facets:` section (sidecar export).
+
+    None/absent -> None. {sidecar: bool, entities?: <yaml path>}."""
+    if value is None:
+        return None
+    cfg = _require_mapping(value, "facets")
+    return {
+        "sidecar": cfg.get("sidecar") is True,
+        "entities": _path_value(cfg.get("entities"), "facets.entities"),
+    }
 
 
 def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
@@ -878,6 +1004,8 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
         "url_handling": url_handling,
         "pagefind_config": normalize_pagefind_config(config.get("pagefind")),
         "index_config": index_config,
+        "sources": normalize_sources(config.get("sources")),
+        "facets_config": normalize_facets_config(config.get("facets")),
     }
 
 
@@ -1004,8 +1132,15 @@ def run(args):
                                       preprocess_html_file(filepath, resolved["index_config"])))
                 except Exception as e:
                     log.error(f"Error preprocessing file {filepath}: {e}")
+            for entry in resolved.get("sources") or []:
+                try:
+                    for segmented_rel, segmented_path, segmented_html in segment_sources([entry], output_dir):
+                        pages.append(Page(segmented_rel, segmented_path, segmented_html))
+                except Exception as e:
+                    log.error(f"[{name}] Error segmenting source '{entry.get('dir')}': {e}")
             asyncio.run(index(pages, output_dir, resolved["url_handling"],
-                              resolved["pagefind_config"]))
+                              resolved["pagefind_config"],
+                              facets_config=resolved.get("facets_config")))
             built.append(name)
         except Exception as e:
             failed.append(name)

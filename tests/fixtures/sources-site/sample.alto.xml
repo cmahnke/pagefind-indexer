@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic ALTO v4 fixture: Page/TextBlock/TextLine/String with
+     @CONTENT word text and HPOS/VPOS/WIDTH/HEIGHT geometry. -->
+<alto xmlns="http://www.loc.gov/standards/alto/ns-v4#" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.loc.gov/standards/alto/ns-v4# http://www.loc.gov/standards/alto/v4/alto.xsd">
+  <Description>
+    <MeasurementUnit>pixel</MeasurementUnit>
+    <SourceImageInformation><FileName>page001.jpg</FileName></SourceImageInformation>
+  </Description>
+  <Layout>
+    <Page ID="P1" PHYSICAL_IMG_NR="0" WIDTH="1000" HEIGHT="1400">
+      <PrintSpace HPOS="50" VPOS="50" WIDTH="900" HEIGHT="1300">
+        <TextBlock ID="block1">
+          <TextLine ID="l1" HPOS="40" VPOS="60" WIDTH="760" HEIGHT="60">
+            <String ID="w1" CONTENT="Hello" HPOS="40" VPOS="60" WIDTH="160" HEIGHT="50" WC="0.92"/>
+            <SP WIDTH="20"/>
+            <String ID="w2" CONTENT="fixture" HPOS="220" VPOS="60" WIDTH="210" HEIGHT="50" WC="0.88"/>
+          </TextLine>
+          <TextLine ID="l2" HPOS="40" VPOS="160" WIDTH="720" HEIGHT="60">
+            <String ID="w3" CONTENT="Darlingerode" HPOS="40" VPOS="160" WIDTH="260" HEIGHT="50" WC="0.90"/>
+          </TextLine>
+        </TextBlock>
+      </PrintSpace>
+    </Page>
+  </Layout>
+</alto>

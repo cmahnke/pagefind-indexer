@@ -1,4 +1,7 @@
 import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import * as cheerio from "cheerio";
+import { load as loadYaml } from "js-yaml";
 import { log, setLogLevel } from "./log.js";
 import {
   ConfigError,
@@ -12,6 +15,8 @@ import { getRedirectUrl, preprocessHtmlFile } from "./preprocessor.js";
 import { PagefindIndex } from "./service.js";
 import { setRateLimit } from "./wikidata.js";
 import { setGndRateLimit } from "./gnd.js";
+import { segmentSources, type NormalizedSource } from "./segmenter.js";
+import { extractFacets } from "./facets.js";
 import type {
   EnrichmentFunction,
   IndexerConfig,
@@ -31,11 +36,98 @@ export function first(page: Page): string {
   return page.contents[0]!;
 }
 
+export interface FacetsConfig {
+  sidecar: boolean;
+  entities?: string | undefined;
+}
+
+export function collectFacetCounts(contents: string[]): Record<string, Map<string, number>> {
+  const counts: Record<string, Map<string, number>> = {};
+  const bump = (key: string, value: string): void => {
+    const m = (counts[key] ??= new Map());
+    m.set(value, (m.get(value) ?? 0) + 1);
+  };
+  for (const content of contents) {
+    const $ = cheerio.load(content, { xml: false });
+    $("*").each((_, el) => {
+      const attribs = (el as unknown as { attribs?: Record<string, string> }).attribs ?? {};
+      for (const [attr, val] of Object.entries(attribs)) {
+        if (attr.startsWith("data-pagefind-filter-")) {
+          bump(attr.slice("data-pagefind-filter-".length), val);
+        } else if (attr === "data-pagefind-filter") {
+          const spec = val.trim();
+          const colon = spec.indexOf(":");
+          if (colon > 0 && !spec.slice(0, colon).includes("[")) {
+            bump(spec.slice(0, colon).trim(), spec.slice(colon + 1).trim());
+          } else if (/^[A-Za-z0-9_-]+$/.test(spec)) {
+            const text = $(el).text().trim();
+            if (text) bump(spec, text);
+          }
+        }
+      }
+    });
+  }
+  return counts;
+}
+
+export function writeFacetsSidecar(
+  contents: string[],
+  outputDir: string,
+  facetsConfig: FacetsConfig,
+): void {
+  const counts = collectFacetCounts(contents);
+  const authorities: Record<string, Record<string, Record<string, unknown>>> = {};
+  if (facetsConfig.entities) {
+    const table = (loadYaml(readFileSync(facetsConfig.entities, "utf-8")) ?? {}) as Record<string, unknown>;
+    for (const [key, entriesRaw] of Object.entries(table)) {
+      const entries = (entriesRaw ?? {}) as Record<string, Record<string, unknown>>;
+      const aliasToCanonical = new Map<string, string>();
+      for (const [canonical, entry] of Object.entries(entries)) {
+        (authorities[key] ??= {})[canonical] = entry;
+        const aliases = (entry["aliases"] as string[] | undefined) ?? [canonical];
+        for (const alias of aliases) aliasToCanonical.set(alias, canonical);
+      }
+      if (counts[key]) {
+        const folded = new Map<string, number>();
+        for (const [value, count] of counts[key]) {
+          const canon = aliasToCanonical.get(value) ?? value;
+          folded.set(canon, (folded.get(canon) ?? 0) + count);
+        }
+        counts[key] = folded;
+      }
+    }
+  }
+  const data: Record<string, unknown[]> = {};
+  for (const key of Object.keys(counts).sort()) {
+    const entries = [...counts[key]!.entries()]
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([value, count]) => {
+        const entry: Record<string, unknown> = { value, count };
+        const auth = authorities[key]?.[value] ?? {};
+        if (typeof auth["uri"] === "string" && auth["uri"]) {
+          entry["authority"] = typeof auth["authority"] === "string" ? auth["authority"] : "";
+          entry["id"] = typeof auth["id"] === "string" ? auth["id"] : "";
+          entry["uri"] = auth["uri"];
+        }
+        if (typeof auth["wikidata"] === "string" && auth["wikidata"]) {
+          entry["wikidata"] = auth["wikidata"];
+        }
+        return entry;
+      });
+    data[key] = entries;
+  }
+  mkdirSync(outputDir, { recursive: true });
+  const out = join(outputDir, "facets.json");
+  writeFileSync(out, `${JSON.stringify(data, null, 1)}\n`);
+  log.info(`Facets sidecar written to '${out}'`);
+}
+
 export async function indexPages(
   pages: Page[],
   outputDir: string,
   urlHandling = "default",
   pagefindConfig: PagefindIndexConfig | null = null,
+  facetsConfig: FacetsConfig | null = null,
 ): Promise<void> {
   // keep_index_url=true keeps the /index.html suffix in result URLs; the
   // default (absent/false) preserves the historical stripping below.
@@ -95,6 +187,9 @@ export async function indexPages(
       await idx.closeWithWrite().catch(() => undefined);
     }
   }
+  if (!failed && facetsConfig?.sidecar) {
+    writeFacetsSidecar(pages.map(first), outputDir, facetsConfig);
+  }
 }
 
 export interface ResolvedIndex {
@@ -110,6 +205,10 @@ export interface ResolvedIndex {
   transformPage?: TransformPageFunction | undefined;
   /** Per-index custom enrichment functions (TS implementation only). */
   functions?: Record<string, EnrichmentFunction> | undefined;
+  /** Generic source-segmentation entries (TEI/PAGE/ALTO/hOCR); [] when absent. */
+  sources?: NormalizedSource[] | undefined;
+  /** Opt-in facets.json sidecar config; null when absent. */
+  facetsConfig?: FacetsConfig | null | undefined;
 }
 
 /** Mirror of Python _require_mapping(): section must be a non-null,
@@ -129,6 +228,46 @@ export function pathValue(value: unknown, label: string): string | undefined {
     throw new ConfigError(`'${label}' must be a non-empty string path`);
   }
   return value;
+}
+
+/** Mirror of Python normalize_sources(). */
+export function normalizeSources(value: unknown): NormalizedSource[] {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) {
+    throw new ConfigError("'sources:' must be a list of mappings");
+  }
+  const out: NormalizedSource[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new ConfigError("'sources:' entries must be mappings");
+    }
+    const e = entry as Record<string, unknown>;
+    const dir = pathValue(e["dir"], "sources.dir");
+    if (dir === undefined) {
+      throw new ConfigError("sources entry requires 'dir'");
+    }
+    const excludeRaw = e["exclude"] ?? [];
+    if (!Array.isArray(excludeRaw) || !excludeRaw.every((x) => typeof x === "string")) {
+      throw new ConfigError("'sources.exclude' must be a list of strings");
+    }
+    out.push({
+      dir,
+      mapping: pathValue(e["mapping"], "sources.mapping") ?? null,
+      records: e["records"] === true,
+      exclude: [...excludeRaw],
+    });
+  }
+  return out;
+}
+
+/** Mirror of Python normalize_facets_config(). */
+export function normalizeFacetsConfig(value: unknown): FacetsConfig | null {
+  if (value === null || value === undefined) return null;
+  const cfg = requireMapping(value, "facets");
+  return {
+    sidecar: cfg["sidecar"] === true,
+    entities: pathValue(cfg["entities"], "facets.entities"),
+  };
 }
 
 /**
@@ -234,6 +373,8 @@ export function resolveIndex(
     indexConfig,
     ...(transformPage !== undefined ? { transformPage } : {}),
     ...(functions !== undefined ? { functions } : {}),
+    sources: normalizeSources((config as Record<string, unknown>).sources),
+    facetsConfig: normalizeFacetsConfig((config as Record<string, unknown>).facets),
   };
 }
 
@@ -473,7 +614,16 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
           log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
         }
       }
-      await indexPages(pages, resolved.outputDir, resolved.urlHandling, resolved.pagefindConfig);
+      for (const entry of resolved.sources ?? []) {
+        try {
+          for (const seg of segmentSources([entry], resolved.outputDir, extractFacets)) {
+            pages.push({ relativePath: seg.relativePath, filepath: seg.filepath, contents: [seg.content] });
+          }
+        } catch (e) {
+          log.error(`[${name}] Error segmenting source '${entry.dir}': ${String(e)}`);
+        }
+      }
+      await indexPages(pages, resolved.outputDir, resolved.urlHandling, resolved.pagefindConfig, resolved.facetsConfig ?? null);
       built.push(name);
     } catch (e) {
       failed.push(name);

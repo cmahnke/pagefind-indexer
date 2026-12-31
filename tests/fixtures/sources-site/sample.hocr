@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head><title>sample hOCR fixture</title></head>
+<body>
+<div class="ocr_page" id="page_1" title="bbox 0 0 1000 1400; ppageno 0">
+  <p class="ocr_par" id="par_1" title="bbox 40 60 800 260">
+    <span class="ocr_line" id="line_1" title="bbox 40 60 800 120; baseline 0 0; x_size 40; y_size 40"><span class="ocrx_word" id="word_1" title="bbox 40 60 200 110; x_wconf 92">Hello</span>
+    <span class="ocrx_word" title="bbox 220 60 430 110; x_wconf 88">fixture</span>
+    </span>
+    <span class="ocr_line" title="bbox 40 160 760 220"><span class="ocrx_word" title="bbox 40 160 300 210; x_wconf 90">Darlingerode</span>
+    </span>
+  </p>
+</div>
+</body>
+</html>

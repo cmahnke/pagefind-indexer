@@ -34,6 +34,8 @@ codes), not line-by-line transliteration: internal library differences
 | Config shapes (dynamic dicts from YAML/JSON) | `ts/src/types.ts` (`unknown` at the boundaries, narrowed on use) |
 | `indexer/wikidata.py` (`set_rate_limit`, `get_labels`, `get_base_type`, `type`, `variants`) | `ts/src/wikidata.ts` |
 | `indexer/gnd.py` (`set_rate_limit`, `normalize_gnd_id`, `get_labels`, `get_base_type`, `type`, `variants`), registered in `pagefind_indexer.py` globals as `gnd_type`/`gnd_variants` via direct import (single implementation, unlike the duplicated inline Wikidata copies) | `ts/src/gnd.ts` (`gndType`, `gndVariants`, …), registered in `enrichmentFunctions` (`ts/src/preprocessor.ts`) |
+| `indexer/segmenter.py` (`load_index_mapping`, `default_mapping`, `detect_format`, `parse_document`, `records_sidecar`, `line_records`, `para_records`, `render_html`, `segment_sources`), wired into `run()` via the optional `sources:` config section | `ts/src/segmenter.ts` (mirrors; fast-xml-parser trees + cheerio for hOCR) |
+| `indexer/facets.py` (`normalize_value`, `regex_dates`, `extract_facets`, enrichment `normalize`/`german_date`), plus the opt-in `facets.json` sidecar (`_collect_facet_counts`, `_write_facets_sidecar` in `pagefind_indexer.py`) | `ts/src/facets.ts` (+ `collectFacetCounts`/`writeFacetsSidecar` in `ts/src/cli.ts`) |
 | External `pagefind.service` / `pagefind.index` (Python package, `--service` IPC protocol) | `ts/src/service.ts` (`PagefindService`, `PagefindIndex`) |
 | Console-script entry point | `ts/src/cli-bin.ts` (shim) |
 | Executable lookup (`pagefind`/`pagefind_extended` on `PATH`) | `ts/src/log.ts` (`getExecutable`) — platform-only, see divergences |

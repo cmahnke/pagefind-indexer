@@ -19,6 +19,8 @@ A single-index config consists of four main sections:
 | `content` | Defines rules to exclude files based on their raw text content (e.g., redirect pages). |
 | `index` | The core mapping of CSS selectors to Pagefind attributes (`meta`, `filter`, `weight`, etc.) and enrichment functions. |
 | `pagefind` | (Optional) Pagefind service options passed through to the Pagefind binary (e.g. `max_fragments`, `keep_index_url`). See [The `pagefind` Section](#the-pagefind-section-optional). |
+| `sources` | (Optional) Generic XML/HTML source segmentation (TEI/PAGE/ALTO/hOCR) whose pages are indexed alongside the HTML files. See [Sources (TEI/PAGE/ALTO/hOCR)](#sources-teipagealtohocr-optional). |
+| `facets` | (Optional) Opt-in `facets.json` sidecar export. See [Sources (TEI/PAGE/ALTO/hOCR)](#sources-teipagealtohocr-optional). |
 
 ---
 
@@ -209,6 +211,58 @@ Rules:
 * Empty YAML documents are skipped. Relative `source`/`output` paths resolve against the current working directory, as always.
 * Select a subset with the repeatable `--index NAME` flag (`--index blog`); without it, all indexes are built. `-o`/`-s` apply to the first selected index only (with a warning) — use per-index `files.output` for distinct output directories.
 * Two indexes sharing an output directory are allowed (the later build overwrites) but logged as a warning.
+
+---
+
+## Sources (TEI/PAGE/ALTO/hOCR) (Optional)
+
+In addition to HTML files, an index may segment TEI, PAGE (Transkribus),
+ALTO, or hOCR sources into per-line (and per-paragraph) search pages that
+are indexed alongside the regular HTML pages — generated in memory and fed
+straight to Pagefind, with no intermediate files:
+
+```yaml
+sources:
+  - dir: path/to/xml-or-hocr-sources   # searched recursively
+    mapping: config/index-mapping.yaml # optional; built-in defaults otherwise
+    records: true                      # optional: also write records sidecars
+    exclude: ["kundenbuch.tei.xml"]    # optional filename globs to skip
+facets:
+  sidecar: true                        # optional: write <output>/facets.json
+  entities: config/entities.yaml       # optional: curated alias/authority table
+```
+
+* **Segmentation is mapping-driven.** Each source file is detected by
+  evaluating the mapping's per-format `detect:` conditions (`root:` /
+  `class:` / `xpath:`) in precedence order, then segmented into canonical
+  canvas/line/word records using per-field XPath or CSS selectors and
+  extraction specs (`@attr`, child `@attr`, `join-words`, `{facsLookup}`,
+  `geometryAttrs`, `title-bbox:`). Adding a format only needs a new mapping
+  section — see `examples/index-mapping.yaml` for the shipped defaults
+  (schema-first: the `schema:` section defines the canonical fields every
+  format binds into).
+* **Pages generated:** one search page per text line (`<stem>_l<nnn>.html`)
+  carrying `data-pagefind-meta` (`region`, `words`, positional
+  `wordxywh`/`wordtexts`) and `data-pagefind-filter` facet spans, plus one
+  per multi-line paragraph (`<stem>_p<nnn>.html`, union bbox, merged metas)
+  so phrases spanning a line break — including hyphenated words — are
+  findable. Consumers must deduplicate line vs. paragraph results
+  (drop paragraph hits already covered by a line hit on the same canvas,
+  and line hits contained in a kept cross-line paragraph hit).
+* **Facet extraction** (from the mapping's `entities:` tags plus German
+  regex dates, ISO-normalized with a derived `year` filter) populates the
+  filter spans. Values may be folded onto canonical labels via the
+  optional `facets.entities` YAML table (aliases + curated
+  GND/Wikidata authority links, which then appear in the sidecar).
+* **`records: true`** also writes canonical records sidecars
+  (`<output>/records/<stem>.json`: canvas, lines with `paraId`, words with
+  bboxes and source provenance) for downstream consumers.
+* **`facets.sidecar: true`** writes `<output>/facets.json` — distinct
+  facet values with per-page counts (plus authority fields where linked)
+  for custom search UIs. Counts are per generated/preprocessed page.
+* Duplicate stems across formats/entries resolve by the mapping's
+  `precedence:` order. Without a `sources:` section nothing changes; the
+  segmenter does not run.
 
 ---
 
@@ -420,6 +474,19 @@ meta:
     - "a[data-gnd-entity]":
         function: gnd_variants
 ```
+
+### `normalize`
+Normalizes an element's text (or an attribute value) for use as a facet
+value: whitespace collapsed, parenthetical suffixes such as
+`(unsicher)` stripped, trailing punctuation removed.
+*   **`attribute`**: (Optional) HTML attribute to normalize. Defaults to the element's text content.
+
+### `german_date`
+Extracts the first German date (month name or numeric `dd.mm.yy(yy)`) from
+an element's text (or an attribute value) and returns it ISO-normalized —
+useful for `date`/`sort`/`filter` fields on archival material.
+*   **`attribute`**: (Optional) HTML attribute to read. Defaults to the element's text content.
+*   **`mode`**: (Optional) `"iso"` (default) returns `YYYY-MM-DD`; `"year"` returns just the year (`YYYY`).
 
 ### `generate_css_selector`
 Generates a unique, highly specific CSS selector string for the matched DOM node. Useful if you want to map search results back to specific UI components.

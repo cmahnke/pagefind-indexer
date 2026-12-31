@@ -9,6 +9,9 @@ repository and are kept in sync by shared parity tests:
   implementation for Node ≥ 22. Both consume the same YAML/JSON config
   (see `examples/pagefind-index.yaml`) and drive the same Pagefind 1.6.0
   binary over its `--service` IPC protocol, producing identical output.
+  Both also accept an optional `sources:` section segmenting TEI, PAGE,
+  ALTO, or hOCR files into search pages alongside the HTML input (see the
+  Configuration Guide).
   The TypeScript implementation *additionally* accepts JS/TS module
   configs with a per-page `transformPage` hook (Python intentionally
   rejects those) — see the Configuration Guide.

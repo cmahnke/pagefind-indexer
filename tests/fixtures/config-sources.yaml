@@ -1,0 +1,17 @@
+files:
+  source: tests/fixtures/site
+  output: tests/fixtures/out-sources
+  include:
+    - '**/*.htm'
+    - '**/*.html'
+content:
+  ignore:
+    - "<meta http-equiv=\"refresh\" content=\"0; url="
+index:
+  body:
+    - .content-container
+sources:
+  - dir: tests/fixtures/sources-site
+    records: true
+facets:
+  sidecar: true
