@@ -4,7 +4,15 @@ import { ElementType } from "domelementtype";
 import { readFileSync } from "node:fs";
 import { log } from "./log.js";
 import { typeFn, variants } from "./wikidata.js";
-import type { EnrichmentFunction, EnrichmentNode, IndexConfig } from "./types.js";
+import type {
+  EnrichmentFunction,
+  EnrichmentNode,
+  IndexConfig,
+  PageDocument,
+  PageElement,
+  TransformContext,
+  TransformPageFunction,
+} from "./types.js";
 
 /**
  * Mirror of indexer/pagefind_indexer.py preprocessing:
@@ -79,6 +87,95 @@ function adaptNode($: cheerio.CheerioAPI, el: Element): EnrichmentNode & { _el: 
       return v;
     },
   };
+}
+
+/**
+ * PageElement adapter over a cheerio element (internal; config authors
+ * only ever see the PageElement interface from types.ts). Handles are
+ * live views: mutations land on the underlying node immediately.
+ */
+function adaptElement($: cheerio.CheerioAPI, el: Element): PageElement {
+  const wrap = (nodes: Element[]): PageElement[] => nodes.map((n) => adaptElement($, n));
+  return {
+    get name(): string {
+      return el.tagName.toLowerCase();
+    },
+    get text(): string {
+      return $(el).text();
+    },
+    get html(): string {
+      return $(el).html() ?? "";
+    },
+    setHtml(html: string): void {
+      $(el).html(html);
+    },
+    setText(text: string): void {
+      $(el).text(text);
+    },
+    appendHtml(html: string): void {
+      $(el).append(html);
+    },
+    attr(name: string): string | undefined {
+      return $(el).attr(name);
+    },
+    setAttr(name: string, value: string): void {
+      $(el).attr(name, value);
+    },
+    removeAttr(name: string): void {
+      $(el).removeAttr(name);
+    },
+    hasAttr(name: string): boolean {
+      return $(el).attr(name) !== undefined;
+    },
+    hasClass(cls: string): boolean {
+      return $(el).hasClass(cls);
+    },
+    addClass(cls: string): void {
+      $(el).addClass(cls);
+    },
+    removeClass(cls: string): void {
+      $(el).removeClass(cls);
+    },
+    remove(): void {
+      $(el).remove();
+    },
+    find(selector: string): PageElement[] {
+      return wrap($(el).find<Element>(selector).toArray());
+    },
+    findOne(selector: string): PageElement | undefined {
+      const first = $(el).find<Element>(selector).toArray()[0];
+      return first === undefined ? undefined : adaptElement($, first);
+    },
+  };
+}
+
+/** PageDocument adapter over a cheerio instance (internal, see adaptElement). */
+function adaptDocument($: cheerio.CheerioAPI): PageDocument {
+  const wrap = (nodes: Element[]): PageElement[] => nodes.map((n) => adaptElement($, n));
+  return {
+    find(selector: string): PageElement[] {
+      return wrap($(selector).toArray() as Element[]);
+    },
+    findOne(selector: string): PageElement | undefined {
+      const first = $(selector).toArray()[0] as Element | undefined;
+      return first === undefined ? undefined : adaptElement($, first);
+    },
+    html(): string {
+      return $.html();
+    },
+  };
+}
+
+/** Optional per-page transform hook plumbing for preprocessHtml(File). */
+export interface PreprocessHtmlOptions {
+  /** JS/TS-config transform hook (see TransformPageFunction). */
+  transformPage?: TransformPageFunction | undefined;
+  /** Source file path for the hook's TransformContext. */
+  filepath?: string | undefined;
+  /** Source-relative path for the hook's TransformContext. */
+  relativePath?: string | undefined;
+  /** Index being built, for the hook's TransformContext. */
+  indexName?: string | undefined;
 }
 
 export function sedStyleReplace(input: string, pattern: string): string {
@@ -361,12 +458,14 @@ async function callFunction(
 
 /**
  * Mirror of Python preprocess_html_file().
- * `config` is the `index:` section. Returns the modified HTML string.
+ * `config` is the `index:` section. Returns the modified HTML string,
+ * or null when `options.transformPage` returns null (skip this page).
  */
 export async function preprocessHtml(
   $: cheerio.CheerioAPI,
   config: IndexConfig,
-): Promise<string> {
+  options: PreprocessHtmlOptions = {},
+): Promise<string | null> {
   const langEls = $("html[lang]").toArray();
   let lang: string;
   if (langEls.length > 0 && $(langEls[0]).attr("lang")) {
@@ -609,6 +708,26 @@ export async function preprocessHtml(
     }
   }
 
+  if (options.transformPage !== undefined) {
+    // JS/TS-config hook (TypeScript implementation only): runs after the
+    // built-in `index:` preprocessing above, before serialization. The
+    // Python implementation has no equivalent (see docs/config.md).
+    const ctx: TransformContext = {
+      filepath: options.filepath ?? "",
+      relativePath: options.relativePath ?? "",
+      lang,
+      indexName: options.indexName ?? "",
+    };
+    const result: unknown = await options.transformPage(adaptDocument($), ctx);
+    if (result === null) return null;
+    if (typeof result === "string") return result;
+    if (result !== undefined) {
+      throw new Error(
+        `transformPage must return void, a string, null or undefined, got ${typeof result}`,
+      );
+    }
+  }
+
   return $.html();
 }
 
@@ -616,11 +735,12 @@ export async function preprocessHtml(
 export async function preprocessHtmlFile(
   filepath: string,
   config: IndexConfig,
-): Promise<string> {
+  options: PreprocessHtmlOptions = {},
+): Promise<string | null> {
   const html = readFileSync(filepath, "utf-8");
   const $ = cheerio.load(html, { xml: false });
   log.info(`Procesing ${filepath}, language ${$("html[lang]").attr("lang") ?? DEFAULT_LANG}`);
-  return preprocessHtml($, config);
+  return preprocessHtml($, config, { ...options, filepath: options.filepath ?? filepath });
 }
 
 /** Parse HTML into a cheerio instance (test/advanced use). */

@@ -43,6 +43,13 @@ export interface IndexerConfig {
   index?: IndexConfig;
   pagefind?: PagefindIndexConfig;
   url_handling?: string;
+  /**
+   * Per-page transformation hook (TypeScript implementation only; a JS/TS
+   * config file may define it, YAML/JSON configs cannot). Runs after the
+   * built-in `index:` preprocessing, before the page is added to the index.
+   * See TransformPageFunction.
+   */
+  transformPage?: TransformPageFunction | undefined;
   /** Multi-index form: list of full per-index configs (no inheritance). */
   indexes?: IndexerConfig[];
   [key: string]: unknown;
@@ -66,6 +73,89 @@ export type EnrichmentFunction = (
   node: EnrichmentNode,
   ...args: unknown[]
 ) => string | null | undefined | Promise<string | null | undefined>;
+
+/**
+ * One element of a page being transformed (see TransformPageFunction).
+ * A deliberately small, library-agnostic view implemented internally
+ * over the HTML parser (cheerio today): config authors never depend on
+ * the parser library directly. Handles are live views of the underlying
+ * nodes — mutations show up in later find()/html() calls, and a handle
+ * obtained before remove() keeps referencing the detached node.
+ */
+export interface PageElement {
+  /** Tag name, lower-cased (e.g. "div"). */
+  readonly name: string;
+  /** Text content of the element (including descendants). */
+  readonly text: string;
+  /** Inner HTML of the element. */
+  readonly html: string;
+  /** Replace inner content with raw HTML (parsed as markup). */
+  setHtml(html: string): void;
+  /** Replace inner content with text (markup-significant chars escaped). */
+  setText(text: string): void;
+  /** Append raw HTML (parsed as markup) as new children. */
+  appendHtml(html: string): void;
+  /** Raw attribute value (`class` is NOT split, unlike EnrichmentNode). */
+  attr(name: string): string | undefined;
+  setAttr(name: string, value: string): void;
+  removeAttr(name: string): void;
+  hasAttr(name: string): boolean;
+  hasClass(cls: string): boolean;
+  addClass(cls: string): void;
+  removeClass(cls: string): void;
+  /** Detach this element (and its subtree) from the document. */
+  remove(): void;
+  /** Descendant elements matching a CSS selector (excludes self). */
+  find(selector: string): PageElement[];
+  /** First descendant matching a CSS selector, if any. */
+  findOne(selector: string): PageElement | undefined;
+}
+
+/**
+ * The page being transformed (see TransformPageFunction): a small,
+ * library-agnostic document view implemented internally over the HTML
+ * parser (cheerio today). Invalid CSS selectors throw, which the caller
+ * handles like any other per-file preprocessing error.
+ */
+export interface PageDocument {
+  /** All elements matching a CSS selector, in document order. */
+  find(selector: string): PageElement[];
+  /** First element matching a CSS selector, if any. */
+  findOne(selector: string): PageElement | undefined;
+  /** Serialize the whole (possibly mutated) document to HTML. */
+  html(): string;
+}
+
+/** Context passed to a transformPage hook for the page being processed. */
+export interface TransformContext {
+  /** Absolute or source-joined path of the source HTML file. */
+  filepath: string;
+  /** Path relative to the index source directory. */
+  relativePath: string;
+  /** Page language (from `<html lang>`, default otherwise). */
+  lang: string;
+  /** Name of the index being built (e.g. "blog", "index-1"). */
+  indexName: string;
+}
+
+/**
+ * Per-page transformation hook for JS/TS configs (TypeScript
+ * implementation only). Runs after the built-in `index:` preprocessing
+ * and before the page is added to the Pagefind index.
+ *
+ * Return value:
+ * - `undefined`/`void`: index the (possibly mutated) document as-is.
+ * - `string`: use it verbatim as the page HTML (document mutations made
+ *   through `doc` are ignored; either mutate or return, not both).
+ * - `null`: skip this page entirely (it is not added to the index).
+ *
+ * Throwing skips only this file (logged as a preprocessing error), in
+ * line with the existing per-file error handling.
+ */
+export type TransformPageFunction = (
+  doc: PageDocument,
+  ctx: TransformContext,
+) => void | string | null | Promise<void | string | null>;
 
 /** Pagefind service config (pagefind.index.IndexConfig). */
 export interface PagefindIndexConfig {

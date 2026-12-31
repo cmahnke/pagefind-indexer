@@ -4,12 +4,16 @@ export {
   ConfigError,
   loadConfig,
   loadAllConfigs,
+  loadConfigAsync,
+  loadAllConfigsAsync,
+  isJsTsConfig,
+  JS_TS_EXTENSIONS,
   normalizeIndexes,
   flattenConfigDocs,
   normalizePagefindConfig,
   PAGEFIND_CONFIG_KEYS,
 } from "./config.js";
-export type { NamedIndex } from "./config.js";
+export type { NamedIndex, JsConfigContext, JsConfigFactory } from "./config.js";
 export { createFileList, purePathMatch, purePathFullMatch } from "./files.js";
 export { log, setLogLevel, getExecutable } from "./log.js";
 export {
@@ -45,4 +49,9 @@ export type {
   EnrichmentNode,
   EnrichmentFunction,
   SelectorDef,
+  PageDocument,
+  PageElement,
+  TransformContext,
+  TransformPageFunction,
 } from "./types.js";
+export type { PreprocessHtmlOptions } from "./preprocessor.js";

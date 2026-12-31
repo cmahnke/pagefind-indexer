@@ -20,6 +20,7 @@ from indexer.pagefind_indexer import (  # noqa: E402
     extract,
     generate_css_selector,
     get_redirect_url,
+    load_all_configs,
     load_config,
     normalize_pagefind_config,
     preprocess_html_file,
@@ -173,6 +174,17 @@ def test_load_config_bad_extension(tmp_path, capsys):
     f = tmp_path / "config.txt"
     f.write_text("{}", encoding="utf-8")
     assert load_config(str(f)) is None
+    assert "must be JSON or YAML" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("ext", ["ts", "mts", "js", "mjs", "cjs"])
+def test_load_config_js_ts_extensions_rejected(tmp_path, capsys, ext):
+    # JS/TS module configs are a TypeScript-implementation-only feature
+    # (see AGENTS.md "Allowed divergences"): Python must keep rejecting
+    # them by extension, even when the file contains valid JS/TS.
+    f = tmp_path / f"config.{ext}"
+    f.write_text('export default { files: { source: "x" } };\n', encoding="utf-8")
+    assert load_all_configs(str(f)) is None
     assert "must be JSON or YAML" in capsys.readouterr().out
 
 

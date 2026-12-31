@@ -2,7 +2,7 @@
 
 This document provides a comprehensive guide to configuring the **Pagefind Indexer**. This tool scans a directory of HTML files, enriches them with metadata (via CSS selectors and Python functions like Wikidata queries), and builds a search index using Pagefind.
 
-The configuration file can be written in **YAML** or **JSON**. The examples below use YAML.
+The configuration file can be written in **YAML** or **JSON**. The examples below use YAML. The **TypeScript implementation additionally accepts JavaScript/TypeScript module configs** (`.js`/`.mjs`/`.cjs`/`.ts`/`.mts`/`.cts`), which can inject per-page transformation logic — see [JavaScript/TypeScript Configuration](#javascripttypescript-configuration-typescript-implementation-only). The Python implementation rejects those extensions; YAML/JSON configs work identically in both implementations.
 
 A single config file can define **one** index (the historical shape, still fully supported) or **multiple named indexes** in one run — via multi-document YAML (`---` separated) or a top-level `indexes:` list (YAML and JSON). See [Multiple Indexes](#multiple-indexes-optional).
 
@@ -209,6 +209,80 @@ Rules:
 * Empty YAML documents are skipped. Relative `source`/`output` paths resolve against the current working directory, as always.
 * Select a subset with the repeatable `--index NAME` flag (`--index blog`); without it, all indexes are built. `-o`/`-s` apply to the first selected index only (with a warning) — use per-index `files.output` for distinct output directories.
 * Two indexes sharing an output directory are allowed (the later build overwrites) but logged as a warning.
+
+---
+
+## JavaScript/TypeScript Configuration (TypeScript Implementation Only)
+
+> **TypeScript implementation only.** Passing a `.js`/`.ts` (etc.) file via `-c` works with the Node/TypeScript indexer; the Python indexer rejects these extensions with `must be JSON or YAML`. This is a deliberate, documented divergence (see `AGENTS.md`). YAML/JSON configs — including everything above — behave identically in both implementations.
+
+With the TypeScript implementation you may pass a JavaScript or TypeScript module as `-c/--config` instead of YAML/JSON. TypeScript configs are transpiled at load time (full TS syntax is supported), and relative imports inside the config resolve relative to the config file, not the working directory.
+
+> **Security:** loading a JS/TS config executes arbitrary code. Only load configs you trust — the same trust level as running any local script.
+
+### Module shape
+
+The module's **default export** may be:
+
+* a single config object (same shape as a YAML document),
+* a list of config objects (one per index, in order),
+* an `{ indexes: [...] }` object,
+* a Promise of any of the above, or a (sync or `async`) factory function returning any of the above. A factory receives `{ configPath }` (absolute path of the config module).
+
+CommonJS (`module.exports = …`) is also accepted. The same multi-index rules as YAML/JSON apply (`name`, duplicate-name rejection, `indexes:`/`files:` mixing rejection, `--index` selection, …).
+
+```ts
+// pagefind-index.config.ts
+import type { IndexerConfig } from "pagefind-indexer";
+
+const config: IndexerConfig = {
+  name: "blog",
+  files: { source: "docs", output: "docs/pagefind" },
+  content: { ignore: ["DO_NOT_MATCH"] },
+  index: { body: [".content-container"] },
+  transformPage(doc, ctx) {
+    // runs per page, after the built-in `index:` preprocessing
+    doc.find("script, .cookie-banner").forEach((el) => el.remove());
+  },
+};
+
+export default config;
+```
+
+### The `transformPage` hook
+
+Each per-index config object may carry a **`transformPage(doc, ctx)`** function. It is *per-index* (put it inside the entry it should apply to; there is no global hook and no inheritance between entries). YAML/JSON configs cannot define it; a non-function value is a config error.
+
+* **`doc`** is a small, parser-independent document API (`PageDocument`/`PageElement` in `pagefind-indexer` types — you do **not** need cheerio/jQuery to use it):
+  * Document: `find(selector)`, `findOne(selector)`, `html()` (serialize the whole document).
+  * Element: `name`, `text`, `html` (getters); `setHtml()`, `setText()` (escaped), `appendHtml()`; `attr()`/`setAttr()`/`removeAttr()`/`hasAttr()`; `hasClass()`/`addClass()`/`removeClass()`; `remove()`; scoped `find()`/`findOne()` (descendants only).
+  * Handles are live views: mutations are visible to later `find()`/`html()` calls. An invalid CSS selector throws, handled like any other per-file error (the file is skipped, the build continues).
+* **`ctx`** is `{ filepath, relativePath, lang, indexName }` for the page being processed.
+
+Return value:
+
+| Return | Effect |
+| :--- | :--- |
+| `undefined` (default) | Index the (possibly mutated) document as-is. |
+| `string` | Use it verbatim as the page HTML (document mutations are ignored — mutate *or* return). |
+| `null` | Skip this page entirely (not added to the index). |
+| throw / reject | Skip only this file; logged as a preprocessing error, other pages still build. |
+
+The hook may be `async`. It runs **after** the built-in `index:` preprocessing (so `data-pagefind-*` attributes are already set and can be adjusted or overridden) and **before** the page is added to the Pagefind index (so transform output is also what redirect-URL detection sees under `url_handling: redirect`).
+
+```ts
+export default {
+  // … files/content/index as usual …
+  async transformPage(doc, ctx) {
+    if (ctx.relativePath.startsWith("search/")) return null; // skip
+    const h1 = doc.findOne("h1");
+    h1?.setAttr("data-pagefind-weight", "7");
+    // …mutate doc, or return a replacement string, or return nothing…
+  },
+};
+```
+
+A load-time error in the JS/TS module (syntax error, exception in a factory, missing file) aborts the run before anything is built, with the same `not found` / `Error parsing configuration file …` messages as YAML/JSON load failures; structural errors (e.g. duplicate index names) fail exactly as they do for YAML/JSON.
 
 ---
 

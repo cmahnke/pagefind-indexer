@@ -1,8 +1,65 @@
+import { createJiti } from "jiti";
 import { loadAll } from "js-yaml";
-import { readFileSync } from "node:fs";
-import { extname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, resolve } from "node:path";
 import { log, printErr } from "./log.js";
 import type { IndexerConfig, LoadedConfig, PagefindIndexConfig } from "./types.js";
+
+/**
+ * JavaScript/TypeScript config extensions (TypeScript implementation
+ * only — the Python implementation rejects these; see AGENTS.md
+ * "Allowed divergences"). Loaded via jiti, which transpiles TypeScript
+ * and handles ESM/CJS interop.
+ */
+export const JS_TS_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]);
+
+/** True when `configFile` names a JS/TS module config. */
+export function isJsTsConfig(configFile: string): boolean {
+  return JS_TS_EXTENSIONS.has(extname(configFile).toLowerCase());
+}
+
+/** Context passed to a JS/TS config factory default export. */
+export interface JsConfigContext {
+  /** Absolute path of the config module being loaded. */
+  configPath: string;
+}
+
+/** A JS/TS config default export given as a factory function. */
+export type JsConfigFactory = (ctx: JsConfigContext) => unknown;
+
+/** Type guard for promise/thenable values (async config factories). */
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+    return false;
+  }
+  const maybeThenable = value as { then?: unknown };
+  return typeof maybeThenable.then === "function";
+}
+
+/**
+ * Resolve a JS/TS config module's default-export value to the value
+ * that flattenConfigDocs() should consume: await thenables, and call
+ * factory functions (sync or async) with the config context, repeating
+ * until a plain value (object/array) remains.
+ */
+async function resolveJsConfigValue(value: unknown, configFile: string): Promise<unknown> {
+  let current: unknown = value;
+  for (;;) {
+    if (typeof current === "function") {
+      const factory: JsConfigFactory = current as JsConfigFactory;
+      current = factory({ configPath: resolve(configFile) });
+      continue;
+    }
+    if (isPromiseLike(current)) {
+      current = await current;
+      continue;
+    }
+    return current;
+  }
+}
+
+/** Shared jiti instance (module cache is per-process, like require()). */
+const jiti = createJiti(import.meta.url);
 
 /** Mirror of Python ConfigError (multi-index structure/name errors). */
 export class ConfigError extends Error {
@@ -89,9 +146,21 @@ export function normalizeIndexes(rawEntries: IndexerConfig[]): NamedIndex[] {
 /**
  * Mirror of Python load_all_configs(). Returns undefined (Python: None)
  * on file/parse errors. Throws ConfigError on structural problems.
+ *
+ * Synchronous YAML/JSON only: JS/TS module configs need the async
+ * loader (loadAllConfigsAsync) because importing a module can involve
+ * top-level await / async factories. The CLI uses the async loader for
+ * every format, so end users never hit this restriction.
  */
 export function loadAllConfigs(configFile: string): IndexerConfig[] | undefined {
   const ext = extname(configFile);
+  if (isJsTsConfig(configFile)) {
+    printErr(
+      `Error: Configuration file '${configFile}' is a JavaScript/TypeScript config; ` +
+        `use 'loadAllConfigsAsync' to load it (the CLI supports it transparently).`,
+    );
+    return undefined;
+  }
   try {
     const text = readFileSync(configFile, "utf-8");
     let docs: unknown[];
@@ -125,6 +194,67 @@ export function loadConfig(configFile: string): LoadedConfig {
   let entries: IndexerConfig[] | undefined;
   try {
     entries = loadAllConfigs(configFile);
+  } catch {
+    entries = undefined;
+  }
+  if (!entries || entries.length === 0) return undefined;
+  return entries[0];
+}
+
+/**
+ * Async loader additionally supporting JS/TS module configs
+ * (TypeScript implementation only; Python rejects those extensions).
+ *
+ * A JS/TS module's default export may be a single config object, a
+ * list of configs, an `{ indexes: [...] }` object, a Promise of any of
+ * those, or a (sync/async) factory function returning any of those —
+ * normalized through the same flattenConfigDocs() as YAML/JSON, so
+ * multi-index structure rules are identical. Relative imports inside
+ * the config resolve relative to the config file. Returns undefined
+ * on file/parse errors (same messages as the sync loader); throws
+ * ConfigError on structural problems.
+ *
+ * Note: loading a JS/TS config executes arbitrary code — only load
+ * configs you trust, exactly like any other code you run locally.
+ */
+export async function loadAllConfigsAsync(
+  configFile: string,
+): Promise<IndexerConfig[] | undefined> {
+  const ext = extname(configFile).toLowerCase();
+  if (ext === ".json" || ext === ".jsonc" || ext === ".yaml" || ext === ".yml") {
+    return loadAllConfigs(configFile);
+  }
+  if (!isJsTsConfig(configFile)) {
+    printErr(
+      `Error: Configuration file '${configFile}' must be JSON, YAML or a JavaScript/TypeScript module.`,
+    );
+    return undefined;
+  }
+  const absPath = resolve(configFile);
+  if (!existsSync(absPath)) {
+    printErr(`Error: Configuration file '${configFile}' not found.`);
+    return undefined;
+  }
+  try {
+    const loaded: unknown = await jiti.import<unknown>(absPath, { default: true });
+    const resolved = await resolveJsConfigValue(loaded, configFile);
+    const docs: unknown[] = Array.isArray(resolved) ? resolved : [resolved];
+    return flattenConfigDocs(docs);
+  } catch (e) {
+    if (e instanceof ConfigError) throw e;
+    printErr(`Error parsing configuration file '${configFile}': ${String(e)}`);
+    return undefined;
+  }
+}
+
+/**
+ * Async mirror of loadConfig(): first index config, or undefined.
+ * Supports JS/TS module configs (see loadAllConfigsAsync).
+ */
+export async function loadConfigAsync(configFile: string): Promise<LoadedConfig> {
+  let entries: IndexerConfig[] | undefined;
+  try {
+    entries = await loadAllConfigsAsync(configFile);
   } catch {
     entries = undefined;
   }

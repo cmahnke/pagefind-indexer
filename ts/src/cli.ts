@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { log, setLogLevel } from "./log.js";
 import {
   ConfigError,
-  loadAllConfigs,
+  loadAllConfigsAsync,
   normalizeIndexes,
   normalizePagefindConfig,
   type NamedIndex,
@@ -11,7 +11,7 @@ import { createFileList } from "./files.js";
 import { getRedirectUrl, preprocessHtmlFile } from "./preprocessor.js";
 import { PagefindIndex } from "./service.js";
 import { setRateLimit } from "./wikidata.js";
-import type { IndexerConfig, PagefindIndexConfig } from "./types.js";
+import type { IndexerConfig, PagefindIndexConfig, TransformPageFunction } from "./types.js";
 
 export const DEFAULT_INCLUDE = ["**/*.htm", "**/*.html"];
 
@@ -100,6 +100,8 @@ export interface ResolvedIndex {
   urlHandling: string;
   pagefindConfig: PagefindIndexConfig;
   indexConfig: Record<string, unknown>;
+  /** JS/TS-config transform hook (TS implementation only), if configured. */
+  transformPage?: TransformPageFunction | undefined;
 }
 
 /** Mirror of Python _require_mapping(): section must be a non-null,
@@ -180,6 +182,20 @@ export function resolveIndex(
   }
   const indexConfig = requireMapping(config.index, "index");
 
+  // JS/TS-config transform hook (TypeScript implementation only).
+  // YAML/JSON configs cannot define functions; a non-function value
+  // here is a config authoring error, not something to silently ignore.
+  const rawTransform = (config as Record<string, unknown>).transformPage;
+  let transformPage: TransformPageFunction | undefined;
+  if (rawTransform !== undefined && rawTransform !== null) {
+    if (typeof rawTransform !== "function") {
+      throw new ConfigError(
+        "'transformPage' must be a function (only supported in JS/TS configs; see docs/config.md)",
+      );
+    }
+    transformPage = rawTransform as TransformPageFunction;
+  }
+
   return {
     sourceDir,
     outputDir,
@@ -189,6 +205,7 @@ export function resolveIndex(
     urlHandling,
     pagefindConfig: normalizePagefindConfig((config as Record<string, unknown>).pagefind),
     indexConfig,
+    ...(transformPage !== undefined ? { transformPage } : {}),
   };
 }
 
@@ -229,7 +246,7 @@ Index page
 
 options:
   -s, --source SOURCE  The source directory containing HTML files to be indexed (default: None)
-  -c, --config CONFIG  File containing configuration (JSON or YAML)
+  -c, --config CONFIG  File containing configuration (JSON, YAML or JS/TS module; JS/TS configs require the TypeScript implementation)
   -o, --output OUTPUT  The directory where Pagefind will write its index files. Defaults to a 'pagefind' subdirectory within the source directory. (default: None)
   --index NAME         Build only the named index (repeatable). With multiple indexes in the config, omitting this builds all of them. -o/-s apply to the first selected index only. (default: None)
   -l, --limit LIMIT    The maximum number of requests per second (default: 1)
@@ -329,7 +346,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   let named: NamedIndex[];
   let selected: NamedIndex[];
   try {
-    const rawEntries = loadAllConfigs(args.config);
+    const rawEntries = await loadAllConfigsAsync(args.config);
     if (rawEntries === undefined) {
       throw new Error("Failed to load config!");
     }
@@ -411,11 +428,17 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       const pages: Page[] = [];
       for (const [relativePath, filepath] of Object.entries(fileList)) {
         try {
-          pages.push({
+          const processed = await preprocessHtmlFile(filepath, resolved.indexConfig, {
+            transformPage: resolved.transformPage,
             relativePath,
-            filepath,
-            contents: [await preprocessHtmlFile(filepath, resolved.indexConfig)],
+            indexName: name,
           });
+          if (processed === null) {
+            // transformPage returned null: page is excluded from the index.
+            log.info(`[${name}] Skipping ${relativePath} (transformPage returned null)`);
+          } else {
+            pages.push({ relativePath, filepath, contents: [processed] });
+          }
         } catch (e) {
           log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
         }

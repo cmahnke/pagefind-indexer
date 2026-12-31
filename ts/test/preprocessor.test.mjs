@@ -241,6 +241,7 @@ function urlOf(rel) {
 for (const rel of Object.keys(EXPECTED).sort()) {
   test(`preprocess parity: ${rel}`, async () => {
     const processed = await preprocessHtmlFile(join(FIXTURES, "site", rel), CONFIG_INDEX);
+    assert.ok(processed !== null);
     const expected = EXPECTED[rel];
     assert.ok(expected);
     assert.deepEqual(attrsOf(processed), expected.elements);
@@ -252,6 +253,7 @@ for (const rel of Object.keys(EXPECTED).sort()) {
 for (const rel of Object.keys(EXPECTED_TITLE).sort()) {
   test(`preprocess title parity: ${rel}`, async () => {
     const processed = await preprocessHtmlFile(join(FIXTURES, "title-site", rel), CONFIG_TITLE_INDEX);
+    assert.ok(processed !== null);
     const expected = EXPECTED_TITLE[rel];
     assert.ok(expected);
     assert.deepEqual(attrsOf(processed), expected.elements);
