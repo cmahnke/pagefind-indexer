@@ -535,7 +535,7 @@ def create_file_list(source_dir, include, exclude = None, ignore = None):
 
     return index_files
 
-def preprocess_html_file(filepath, config):
+def preprocess_html_file(filepath, config, entities_alias_maps=None):
     def expand_args(args, ctx):
         if isinstance(args, dict):
             return dict(map(lambda i: (i[0], i[1].format(**ctx)) , args.items()))
@@ -578,6 +578,8 @@ def preprocess_html_file(filepath, config):
                         log.debug(f"Skipping empty or invalid result for attribute '{attr}' (target '{additional_attr}'), field '{field}', call '{value_def}'")
                     else:
                         log.debug(f"Got result for attribute '{attr}' (target '{additional_attr}'), field '{field}', call '{value_def}':\n{function_result}")
+                        if attr == "filter" and entities_alias_maps and isinstance(function_result, str):
+                            function_result = entities_alias_maps.get(field, {}).get(function_result, function_result)
                         element[additional_attr] = function_result
                         attr_val = f"{field}[{additional_attr}]"
                 else:
@@ -784,24 +786,35 @@ def _collect_facet_counts(contents):
     return counts
 
 
+def _load_entities_table(entities_path):
+    """Load a facets entities table -> (authorities, alias_maps).
+
+    Table shape: {key: {canonical: {aliases?, authority?, id?, uri?, wikidata?}}}."""
+    authorities: dict[str, dict] = {}
+    alias_maps: dict[str, dict[str, str]] = {}
+    if not entities_path:
+        return authorities, alias_maps
+    table = yaml.safe_load(pathlib.Path(entities_path).read_text()) or {}
+    for key, entries in table.items():
+        alias_to_canonical = {}
+        for canonical, entry in (entries or {}).items():
+            authorities.setdefault(key, {})[canonical] = entry
+            for alias in entry.get("aliases", [canonical]):
+                alias_to_canonical[alias] = canonical
+        alias_maps[key] = alias_to_canonical
+    return authorities, alias_maps
+
+
 def _write_facets_sidecar(contents, output_dir, facets_config):
     """Write <output_dir>/facets.json (opt-in via facets.sidecar)."""
     counts = _collect_facet_counts(contents)
-    authorities: dict[str, dict] = {}
-    entities_path = (facets_config or {}).get("entities")
-    if entities_path:
-        table = yaml.safe_load(pathlib.Path(entities_path).read_text()) or {}
-        for key, entries in table.items():
-            alias_to_canonical = {}
-            for canonical, entry in (entries or {}).items():
-                authorities.setdefault(key, {})[canonical] = entry
-                for alias in entry.get("aliases", [canonical]):
-                    alias_to_canonical[alias] = canonical
-            if key in counts:
-                folded = counts[key].__class__()
-                for value, count in counts[key].items():
-                    folded[alias_to_canonical.get(value, value)] += count
-                counts[key] = folded
+    authorities, alias_maps = _load_entities_table((facets_config or {}).get("entities"))
+    for key, alias_to_canonical in alias_maps.items():
+        if key in counts:
+            folded = counts[key].__class__()
+            for value, count in counts[key].items():
+                folded[alias_to_canonical.get(value, value)] += count
+            counts[key] = folded
 
     def facet_entry(key, value, count):
         entry = {"value": value, "count": count}
@@ -923,6 +936,7 @@ def normalize_sources(value):
         out.append({
             "dir": dir_value,
             "mapping": _path_value(entry.get("mapping"), "sources.mapping"),
+            "pageOrderFrom": _path_value(entry.get("pageOrderFrom"), "sources.pageOrderFrom"),
             "records": entry.get("records") is True,
             "exclude": list(exclude),
         })
@@ -1125,16 +1139,20 @@ def run(args):
 
             file_list = create_file_list(source_dir, resolved["include"],
                                          resolved["exclude"], resolved["ignore"])
+            _facets_cfg = resolved.get("facets_config") or {}
+            _auth, alias_maps = _load_entities_table(_facets_cfg.get("entities"))
             pages = []
             for relative_path, filepath in file_list.items():
                 try:
                     pages.append(Page(relative_path, filepath,
-                                      preprocess_html_file(filepath, resolved["index_config"])))
+                                      preprocess_html_file(filepath, resolved["index_config"],
+                                                           entities_alias_maps=alias_maps or None)))
                 except Exception as e:
                     log.error(f"Error preprocessing file {filepath}: {e}")
             for entry in resolved.get("sources") or []:
                 try:
-                    for segmented_rel, segmented_path, segmented_html in segment_sources([entry], output_dir):
+                    for segmented_rel, segmented_path, segmented_html in segment_sources(
+                            [entry], output_dir, entities_alias_maps=alias_maps or None):
                         pages.append(Page(segmented_rel, segmented_path, segmented_html))
                 except Exception as e:
                     log.error(f"[{name}] Error segmenting source '{entry.get('dir')}': {e}")

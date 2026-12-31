@@ -16,7 +16,7 @@ import { PagefindIndex } from "./service.js";
 import { setRateLimit } from "./wikidata.js";
 import { setGndRateLimit } from "./gnd.js";
 import { segmentSources, type NormalizedSource } from "./segmenter.js";
-import { extractFacets } from "./facets.js";
+import { extractFacets, loadEntitiesTable } from "./facets.js";
 import type {
   EnrichmentFunction,
   IndexerConfig,
@@ -253,6 +253,7 @@ export function normalizeSources(value: unknown): NormalizedSource[] {
     out.push({
       dir,
       mapping: pathValue(e["mapping"], "sources.mapping") ?? null,
+      pageOrderFrom: pathValue(e["pageOrderFrom"], "sources.pageOrderFrom") ?? null,
       records: e["records"] === true,
       exclude: [...excludeRaw],
     });
@@ -595,6 +596,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         resolved.ignore,
       );
 
+      const { aliasMaps } = loadEntitiesTable(resolved.facetsConfig?.entities);
       const pages: Page[] = [];
       for (const [relativePath, filepath] of Object.entries(fileList)) {
         try {
@@ -603,6 +605,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
             functions: resolved.functions,
             relativePath,
             indexName: name,
+            entitiesAliasMaps: Object.keys(aliasMaps).length ? aliasMaps : undefined,
           });
           if (processed === null) {
             // transformPage returned null: page is excluded from the index.
@@ -616,7 +619,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       }
       for (const entry of resolved.sources ?? []) {
         try {
-          for (const seg of segmentSources([entry], resolved.outputDir, extractFacets)) {
+          for (const seg of segmentSources([entry], resolved.outputDir, extractFacets, Object.keys(aliasMaps).length ? aliasMaps : undefined)) {
             pages.push({ relativePath: seg.relativePath, filepath: seg.filepath, contents: [seg.content] });
           }
         } catch (e) {

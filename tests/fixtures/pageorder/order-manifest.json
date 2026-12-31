@@ -1,0 +1,5 @@
+{"@context": "https://iiif.io/api/presentation/3/context.json", "id": "/manifest.json", "type": "Manifest",
+ "items": [
+   {"id": "/canvas/page001", "type": "Canvas", "label": {"en": ["page001"]}},
+   {"id": "/canvas/page002", "type": "Canvas", "label": {"en": ["page002"]}}
+ ]}

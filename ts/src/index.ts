@@ -79,6 +79,7 @@ export {
   paraRecords,
   renderHtml,
   segmentSources,
+  derivePageOrder,
 } from "./segmenter.js";
 export type {
   SegNode,
@@ -100,6 +101,8 @@ export {
   extractFacets,
   normalize,
   germanDate,
+  loadEntitiesTable,
+  foldFacetValue,
 } from "./facets.js";
 export type { ExtractionConfig, FacetStats } from "./facets.js";
 export type {

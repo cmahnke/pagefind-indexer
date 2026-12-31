@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { load as loadYaml } from "js-yaml";
 import type { EnrichmentNode } from "./types.js";
 import type { ParsedDocument, SegNode } from "./segmenter.js";
 import { textContent } from "./segmenter.js";
@@ -7,6 +9,41 @@ import { textContent } from "./segmenter.js";
  * regex dates) over canonical segmenter records, plus the `normalize`
  * and `german_date` enrichment functions.
  */
+
+/**
+ * Load a facets entities table -> {authorities, aliasMaps}.
+ * Table shape: {key: {canonical: {aliases?, authority?, id?, uri?, wikidata?}}}.
+ * Mirror of _load_entities_table() in pagefind_indexer.py.
+ */
+export function loadEntitiesTable(path?: string | null): {
+  authorities: Record<string, Record<string, Record<string, unknown>>>;
+  aliasMaps: Record<string, Record<string, string>>;
+} {
+  const authorities: Record<string, Record<string, Record<string, unknown>>> = {};
+  const aliasMaps: Record<string, Record<string, string>> = {};
+  if (!path) return { authorities, aliasMaps };
+  const table = (loadYaml(readFileSync(path, "utf-8")) ?? {}) as Record<string, unknown>;
+  for (const [key, entriesRaw] of Object.entries(table)) {
+    const entries = (entriesRaw ?? {}) as Record<string, Record<string, unknown>>;
+    const amap: Record<string, string> = {};
+    for (const [canonical, entry] of Object.entries(entries)) {
+      (authorities[key] ??= {})[canonical] = entry;
+      const aliases = (entry["aliases"] as string[] | undefined) ?? [canonical];
+      for (const alias of aliases) amap[alias] = canonical;
+    }
+    aliasMaps[key] = amap;
+  }
+  return { authorities, aliasMaps };
+}
+
+/** Canonicalize one facet value through an alias map (identity if absent). */
+export function foldFacetValue(
+  aliasMaps: Record<string, Record<string, string>> | undefined,
+  field: string,
+  value: string,
+): string {
+  return aliasMaps?.[field]?.[value] ?? value;
+}
 
 export const FACET_KEYS = ["person", "place", "org", "date", "year"] as const;
 

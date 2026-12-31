@@ -199,6 +199,9 @@ export interface PreprocessHtmlOptions {
   relativePath?: string | undefined;
   /** Index being built, for the hook's TransformContext. */
   indexName?: string | undefined;
+  /** Alias maps (facets.entities table): filter values from enrichment
+   *  functions are canonicalized through these before being written. */
+  entitiesAliasMaps?: Record<string, Record<string, string>> | undefined;
 }
 
 export function sedStyleReplace(input: string, pattern: string): string {
@@ -604,6 +607,9 @@ export async function preprocessHtml(
           if (functionResult === null || functionResult === undefined || (skipEmpty && functionResult === "")) {
             // Python also skips when the function returned None.
             return;
+          }
+          if (attr === "filter" && options.entitiesAliasMaps && typeof functionResult === "string") {
+            functionResult = options.entitiesAliasMaps[field]?.[functionResult] ?? functionResult;
           }
           $(el).attr(additionalAttr, String(functionResult));
           attrVal = `${field}[${additionalAttr}]`;

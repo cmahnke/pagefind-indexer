@@ -63,7 +63,7 @@ def test_resolve_sources_normalized():
         "sources": [{"dir": "a/b", "records": True, "exclude": ["x.xml"]}],
         "facets": {"sidecar": True, "entities": "config/entities.yaml"},
     }))
-    assert r["sources"] == [{"dir": "a/b", "mapping": None, "records": True, "exclude": ["x.xml"]}]
+    assert r["sources"] == [{"dir": "a/b", "mapping": None, "pageOrderFrom": None, "records": True, "exclude": ["x.xml"]}]
     assert r["facets_config"] == {"sidecar": True, "entities": "config/entities.yaml"}
 
 
@@ -189,6 +189,6 @@ def test_config_sources_fixture_loads():
     cfg = load_config(str(FIXTURES / "config-sources.yaml"))
     r = resolve_index(cfg)
     assert r["sources"] == [{
-        "dir": "tests/fixtures/sources-site", "mapping": None, "records": True, "exclude": [],
+        "dir": "tests/fixtures/sources-site", "mapping": None, "pageOrderFrom": None, "records": True, "exclude": [],
     }]
     assert r["facets_config"] == {"sidecar": True, "entities": None}

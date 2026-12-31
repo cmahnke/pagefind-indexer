@@ -60,7 +60,7 @@ test("resolveIndex sources normalized", () => {
     sources: [{ dir: "a/b", records: true, exclude: ["x.xml"] }],
     facets: { sidecar: true, entities: "config/entities.yaml" },
   }));
-  assert.deepEqual(r.sources, [{ dir: "a/b", mapping: null, records: true, exclude: ["x.xml"] }]);
+  assert.deepEqual(r.sources, [{ dir: "a/b", mapping: null, pageOrderFrom: null, records: true, exclude: ["x.xml"] }]);
   assert.deepEqual(r.facetsConfig, { sidecar: true, entities: "config/entities.yaml" });
 });
 
@@ -115,7 +115,7 @@ test("segmentSources matches oracle (pages + records)", () => {
   const dir = mkdtempSync(join(tmpdir(), "pf-seg-"));
   try {
     const pages = segmentSources(
-      [{ dir: join(FIXTURES, "sources-site"), mapping: null, records: true, exclude: [] }],
+      [{ dir: join(FIXTURES, "sources-site"), mapping: null, pageOrderFrom: null, records: true, exclude: [] }],
       dir,
     );
     const got = pages.map((p) => ({ relativePath: p.relativePath, content: p.content }));

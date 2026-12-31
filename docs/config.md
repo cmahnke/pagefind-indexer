@@ -260,7 +260,17 @@ facets:
 * **`facets.sidecar: true`** writes `<output>/facets.json` — distinct
   facet values with per-page counts (plus authority fields where linked)
   for custom search UIs. Counts are per generated/preprocessed page.
-* Duplicate stems across formats/entries resolve by the mapping's
+* **Page numbers (optional):** a sources entry may set
+  `pageOrderFrom: <path>` pointing at an order document — a combined
+  TEI/PAGE/ALTO document (per-page elements in order, stems from their
+  page-file references), an hOCR file (`.ocr_page` elements in order), or
+  an IIIF Presentation manifest (canvases in order). The ordered stems are
+  derived through the mapping's `pageOrder:` bindings (no per-format
+  code), and segmented pages then carry a 1-based `page` meta. When
+  configured, every stem must appear in the order document — an unlisted
+  stem aborts that entry's segmentation with an error. Without
+  `pageOrderFrom`, no `page` meta is emitted (pages unchanged).
+* **Duplicate stems across formats/entries resolve by the mapping's
   `precedence:` order. Without a `sources:` section nothing changes; the
   segmenter does not run.
 

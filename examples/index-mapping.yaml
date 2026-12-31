@@ -143,3 +143,13 @@ extraction:
   normalize: {stripTrailing: ".,;:", stripParentheticalSuffix: true}
   surnameFallback: {keys: [person], minLength: 4}
   archiveExclude: [gesamt]
+
+# Ordered stem derivation for the `page` meta (sources[].pageOrderFrom):
+# each binding selects the ordered page elements in the order document
+# and extracts the stem from the referenced page file name/id.
+pageOrder:
+  tei:      {xpath: "//*[local-name()='surface']", stem: "graphic/@url|@xml:id"}
+  page:     {xpath: "//*[local-name()='Page']",    stem: "@imageFilename"}
+  alto:     {xpath: "//*[local-name()='Page']",    stem: "@ID"}
+  hocr:     {css: ".ocr_page",                  stem: "@id"}
+  manifest: {json: "items[*].id"}

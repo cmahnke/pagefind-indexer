@@ -102,6 +102,13 @@ def default_mapping() -> dict:
             "date": {"key": "date", "whenAttr": "when"},
         },
         "stem": {"stripPrefixRegex": r"^\d+_", "stripSuffixes": [".alto"]},
+        "pageOrder": {
+            "tei": {"xpath": "//*[local-name()='surface']", "stem": "graphic/@url|@xml:id"},
+            "page": {"xpath": "//*[local-name()='Page']", "stem": "@imageFilename"},
+            "alto": {"xpath": "//*[local-name()='Page']", "stem": "@ID"},
+            "hocr": {"css": ".ocr_page", "stem": "@id"},
+            "manifest": {"json": "items[*].id"},
+        },
     }
 
 
@@ -303,7 +310,23 @@ def _extract_text(elem, spec, facs_map, elem_id: str) -> str:
     if spec.startswith("@"):
         return (_attr(elem, spec[1:]) or "").strip()
     for alt in spec.split("|"):
-        text = _child_path_text(elem, alt.strip())
+        alt = alt.strip()
+        if alt.startswith("@"):
+            text = (_attr(elem, alt[1:]) or "").strip()
+        elif "/@" in alt:
+            parent_spec, attr = alt.rsplit("/", 1)
+            child = None
+            cur = elem
+            for step in parent_spec.split("/"):
+                found = _children(cur, step)
+                if not found:
+                    break
+                cur = found[0]
+            else:
+                child = cur
+            text = (_attr(child, attr.lstrip("@")) or "").strip() if child is not None else ""
+        else:
+            text = _child_path_text(elem, alt)
         if text:
             return " ".join(text.split())
     return ""
@@ -620,28 +643,29 @@ def records_sidecar(parsed: dict) -> dict:
 
 # ---------------------------------------------------------------- rendering
 
-def line_records(parsed: dict, facet_lines: list[dict]) -> list[dict]:
+def line_records(parsed: dict, facet_lines: list[dict], page: int | None = None) -> list[dict]:
     """Per-line render records (metas + facet spans) for staging pages."""
     stem = parsed["stem"]
     records = []
     for line, facets in zip(parsed["lines"], facet_lines):
         words = [w for w in line["words"] if w["text"]]
-        records.append(
-            {
-                "stem": stem,
-                "canvas": stem,
-                "para_id": line["para_id"],
-                "line_id": line["line_id"],
-                "text": line["text"],
-                "region": line["region"],
-                "img_w": parsed["img_w"],
-                "img_h": parsed["img_h"],
-                "word_ids": [w["id"] for w in words],
-                "wordxywh": ";".join(w["region"] for w in words) if all(w["region"] for w in words) else "",
-                "wordtexts": "|".join(w["text"].replace("|", " ") for w in words),
-                "facets": {k: sorted(facets.get(k, ())) for k in facets},
-            }
-        )
+        rec = {
+            "stem": stem,
+            "canvas": stem,
+            "para_id": line["para_id"],
+            "line_id": line["line_id"],
+            "text": line["text"],
+            "region": line["region"],
+            "img_w": parsed["img_w"],
+            "img_h": parsed["img_h"],
+            "word_ids": [w["id"] for w in words],
+            "wordxywh": ";".join(w["region"] for w in words) if all(w["region"] for w in words) else "",
+            "wordtexts": "|".join(w["text"].replace("|", " ") for w in words),
+            "facets": {k: sorted(facets.get(k, ())) for k in facets},
+        }
+        if page is not None:
+            rec["page"] = page
+        records.append(rec)
     return records
 
 
@@ -673,9 +697,8 @@ def para_records(recs: list[dict]) -> list[dict]:
         word_ids = [wid for r in grecs for wid in r["word_ids"]]
         wordxywh = ";".join(r["wordxywh"] for r in grecs) if all(r["wordxywh"] for r in grecs) else ""
         first = grecs[0]
-        out.append(
-            {
-                "stem": first["stem"],
+        para_rec = {
+            "stem": first["stem"],
                 "canvas": first["canvas"],
                 "para_id": para_id,
                 "line_id": para_id,
@@ -690,7 +713,9 @@ def para_records(recs: list[dict]) -> list[dict]:
                 "wordtexts": "|".join(t for r in grecs for t in r["wordtexts"].split("|") if t),
                 "facets": {k: sorted(v) for k, v in facets.items()},
             }
-        )
+        if "page" in first:
+            para_rec["page"] = first["page"]
+        out.append(para_rec)
     return out
 
 
@@ -713,6 +738,9 @@ def render_html(rec: dict) -> str:
             f'  <span data-pagefind-meta="para:{html_lib.escape(rec["para_id"], quote=True)}"></span>\n'
             f'  <span data-pagefind-meta="lines:{",".join(rec.get("line_ids", []))}"></span>\n'
         )
+    page_span = (
+        f'  <span data-pagefind-meta="page:{rec["page"]}"></span>\n' if rec.get("page") is not None else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -722,7 +750,7 @@ def render_html(rec: dict) -> str:
 <body data-pagefind-body>
   <span data-pagefind-meta="stem:{stem}"></span>
   <span data-pagefind-meta="canvas:{canvas}"></span>
-  <span data-pagefind-meta="imgw:{rec.get("img_w", 0)}"></span>
+{page_span}  <span data-pagefind-meta="imgw:{rec.get("img_w", 0)}"></span>
   <span data-pagefind-meta="imgh:{rec.get("img_h", 0)}"></span>
   <span data-pagefind-meta="region:{region}"></span>
   <span data-pagefind-meta="words:{','.join(word_ids)}"></span>
@@ -736,7 +764,99 @@ def render_html(rec: dict) -> str:
 """
 
 
-def segment_sources(entries, output_dir: str | None = None):
+def _normalize_order_stem(value: str, mapping: dict) -> str:
+    stem = re.split(r"[/\\]", value.strip())[-1]
+    if "." in stem:
+        stem = stem.rsplit(".", 1)[0]
+    patterns = (mapping or {}).get("stem") or {}
+    rx = patterns.get("stripPrefixRegex")
+    if rx:
+        stem = re.sub(rx, "", stem)
+    for suffix in patterns.get("stripSuffixes", []):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+    return stem
+
+
+def _json_path_values(doc, expr: str) -> list[str]:
+    """Evaluate a tiny JSON path subset: dotted keys, `[*]`, `[n]`."""
+    current = [doc]
+    for segment in expr.split("."):
+        if not segment:
+            continue
+        m = re.fullmatch(r"([^\[\]]+)?(?:\[(\*|\d+)\])?", segment)
+        if not m:
+            raise ValueError(f"unsupported json path segment: {segment!r} in {expr!r}")
+        key, index = m.group(1), m.group(2)
+        nxt = []
+        for node in current:
+            val = node.get(key) if key and isinstance(node, dict) else node
+            if index == "*":
+                if isinstance(val, list):
+                    nxt.extend(val)
+            elif index is not None:
+                if isinstance(val, list) and len(val) > int(index):
+                    nxt.append(val[int(index)])
+            else:
+                nxt.append(val)
+        current = nxt
+    return [str(v) for v in current if v is not None and str(v) != ""]
+
+
+def derive_page_order(path: Path, mapping: dict | None = None) -> dict[str, int]:
+    """Derive 1-based page numbers from an order document.
+
+    The document kind is determined by the mapping's ``pageOrder:``
+    bindings (XML/HTML formats via the usual detect conditions, plus a
+    ``manifest`` JSON binding). Stems are extracted with the binding's
+    ``stem`` spec (same mini-language as word text) and normalized with
+    the mapping ``stem:`` patterns. Raises ValueError on unrecognised
+    documents, empty extractions, or duplicate stems.
+    """
+    mapping = mapping or load_index_mapping()
+    bindings = mapping.get("pageOrder") or {}
+    path = Path(path)
+    suffix = path.suffix.lower()
+
+    raw_stems: list[str] = []
+    if suffix == ".json":
+        binding = bindings.get("manifest")
+        if not binding or "json" not in binding:
+            raise ValueError(f"{path}: no pageOrder.manifest binding in mapping")
+        doc = json.loads(path.read_text())
+        raw_stems = _json_path_values(doc, binding["json"])
+    elif suffix in SOURCE_SUFFIXES:
+        try:
+            tree = _load_tree(path)
+        except Exception as e:
+            raise ValueError(f"{path}: cannot parse page order document: {e}")
+        fmt = _detect_on_tree(tree, mapping)
+        binding = bindings.get(fmt) if fmt else None
+        if binding is None:
+            raise ValueError(f"{path}: unrecognised page order document format")
+        elements = _select(tree, binding)
+        for el in elements:
+            raw = _extract_text(el, binding.get("stem"), {}, "")
+            if not raw:
+                raise ValueError(f"{path}: pageOrder element without stem ({binding.get('stem')})")
+            raw_stems.append(raw)
+    else:
+        raise ValueError(f"{path}: unsupported page order document (expected XML/HTML/JSON)")
+
+    order: dict[str, int] = {}
+    for i, raw in enumerate(raw_stems, start=1):
+        stem = _normalize_order_stem(raw, mapping)
+        if not stem:
+            raise ValueError(f"{path}: empty stem derived from {raw!r}")
+        if stem in order:
+            raise ValueError(f"{path}: duplicate stem in page order: {stem}")
+        order[stem] = i
+    if not order:
+        raise ValueError(f"{path}: page order document yielded no pages")
+    return order
+
+
+def segment_sources(entries, output_dir: str | None = None, entities_alias_maps: dict | None = None):
     """Segment all configured sources into staging pages.
 
     entries: normalized sources entries [{dir, mapping, records}, ...].
@@ -790,6 +910,12 @@ def segment_sources(entries, output_dir: str | None = None):
         any_mapping = next(iter(mappings.values()))
         facets_all, _stats = extract_facets(parsed_by_stem, doc_roots, any_mapping)
         facets_by_stem = facets_all
+        if entities_alias_maps:
+            for stem_facets in facets_by_stem.values():
+                for line_facets in stem_facets:
+                    for key, amap in entities_alias_maps.items():
+                        if key in line_facets:
+                            line_facets[key] = {amap.get(v, v) for v in line_facets[key]}
 
     if output_dir and any(records_flags.values()):
         records_dir = Path(output_dir) / "records"
@@ -798,6 +924,7 @@ def segment_sources(entries, output_dir: str | None = None):
         records_dir = None
 
     pages: list[tuple[str, str, str]] = []
+    order_maps: dict[int, dict[str, int]] = {}
     for stem, (_rank, entry_idx, path, _mapping) in stems_sorted:
         parsed = parsed_by_stem[stem]
         if records_dir is not None and records_flags.get(stem):
@@ -805,7 +932,17 @@ def segment_sources(entries, output_dir: str | None = None):
                 json.dumps(records_sidecar(parsed), ensure_ascii=False, indent=1) + "\n",
                 encoding="utf-8",
             )
-        recs = line_records(parsed, facets_by_stem.get(stem, [{}] * len(parsed["lines"])))
+        page_no = None
+        order_from = entries[entry_idx].get("pageOrderFrom")
+        if order_from:
+            if entry_idx not in order_maps:
+                order_maps[entry_idx] = derive_page_order(Path(order_from), mappings[stem])
+            omap = order_maps[entry_idx]
+            if stem not in omap:
+                raise ValueError(
+                    f"{path}: stem '{stem}' not in page order document {order_from}")
+            page_no = omap[stem]
+        recs = line_records(parsed, facets_by_stem.get(stem, [{}] * len(parsed["lines"])), page=page_no)
         rel_dir = path.parent.relative_to(Path(entries[entry_idx]["dir"])).as_posix()
         prefix = "" if rel_dir == "." else f"{rel_dir}/"
         for i, rec in enumerate(recs, start=1):

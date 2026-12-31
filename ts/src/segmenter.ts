@@ -58,6 +58,7 @@ export interface ParsedDocument {
 export interface NormalizedSource {
   dir: string;
   mapping: string | null;
+  pageOrderFrom: string | null;
   records: boolean;
   exclude: string[];
 }
@@ -146,6 +147,13 @@ export function defaultMapping(): Record<string, unknown> {
       date: { key: "date", whenAttr: "when" },
     },
     stem: { stripPrefixRegex: "^\\d+_", stripSuffixes: [".alto"] },
+    pageOrder: {
+      tei: { xpath: "//*[local-name()='surface']", stem: "graphic/@url|@xml:id" },
+      page: { xpath: "//*[local-name()='Page']", stem: "@imageFilename" },
+      alto: { xpath: "//*[local-name()='Page']", stem: "@ID" },
+      hocr: { css: ".ocr_page", stem: "@id" },
+      manifest: { json: "items[*].id" },
+    },
   };
 }
 
@@ -307,8 +315,26 @@ function extractText(elem: SegNode, spec: unknown, facsMap: Map<string, string>,
   if (typeof spec !== "string") return "";
   if (spec === "self") return textContent(elem).split(/\s+/).filter(Boolean).join(" ");
   if (spec.startsWith("@")) return (getAttr(elem, spec.slice(1)) ?? "").trim();
-  for (const alt of spec.split("|")) {
-    const text = childPathText(elem, alt.trim());
+  for (const altRaw of spec.split("|")) {
+    const alt = altRaw.trim();
+    let text: string;
+    if (alt.startsWith("@")) {
+      text = (getAttr(elem, alt.slice(1)) ?? "").trim();
+    } else if (alt.includes("/@")) {
+      const slash = alt.lastIndexOf("/");
+      const parentSpec = alt.slice(0, slash);
+      const attr = alt.slice(slash + 1).replace(/^@/, "");
+      const steps = parentSpec.split("/").filter((s) => s && s !== ".");
+      let cur: SegNode | null = elem;
+      for (const step of steps) {
+        const found = childrenOf(cur, step);
+        cur = found[0] ?? null;
+        if (!cur) break;
+      }
+      text = cur ? (getAttr(cur, attr) ?? "").trim() : "";
+    } else {
+      text = childPathText(elem, alt);
+    }
     if (text) return text.split(/\s+/).filter(Boolean).join(" ");
   }
   return "";
@@ -685,19 +711,25 @@ export interface RenderRecord {
   wordxywh: string;
   wordtexts: string;
   facets: Record<string, string[]>;
+  /** 1-based page number (only when a page order was derived). */
+  page?: number;
 }
 
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escAttr = (s: string): string => esc(s).replace(/"/g, "&quot;");
 
-export function lineRecords(parsed: ParsedDocument, facetLines: Array<Record<string, Set<string>>>): RenderRecord[] {
+export function lineRecords(
+  parsed: ParsedDocument,
+  facetLines: Array<Record<string, Set<string>>>,
+  page?: number | null,
+): RenderRecord[] {
   return parsed.lines.map((line, i) => {
     const words = line.words.filter((w) => w.text);
     const facets = facetLines[i] ?? {};
     const facetObj: Record<string, string[]> = {};
     for (const [k, v] of Object.entries(facets)) facetObj[k] = [...v].sort();
-    return {
+    const rec: RenderRecord = {
       stem: parsed.stem,
       canvas: parsed.stem,
       para_id: line.para_id,
@@ -711,6 +743,8 @@ export function lineRecords(parsed: ParsedDocument, facetLines: Array<Record<str
       wordtexts: words.map((w) => w.text.replace(/\|/g, " ")).join("|"),
       facets: facetObj,
     };
+    if (page !== null && page !== undefined) rec.page = page;
+    return rec;
   });
 }
 
@@ -744,7 +778,7 @@ export function paraRecords(recs: RenderRecord[]): RenderRecord[] {
     }
     const facetObj: Record<string, string[]> = {};
     for (const [k, v] of Object.entries(facets)) facetObj[k] = [...v].sort();
-    out.push({
+    const paraRec: RenderRecord = {
       stem: grecs[0]!.stem,
       canvas: grecs[0]!.canvas,
       para_id: paraId,
@@ -759,7 +793,9 @@ export function paraRecords(recs: RenderRecord[]): RenderRecord[] {
       wordxywh: grecs.every((r) => r.wordxywh) ? grecs.map((r) => r.wordxywh).join(";") : "",
       wordtexts: grecs.flatMap((r) => r.wordtexts.split("|").filter(Boolean)).join("|"),
       facets: facetObj,
-    });
+    };
+    if (grecs[0]!.page !== undefined) paraRec.page = grecs[0]!.page;
+    out.push(paraRec);
   }
   return out;
 }
@@ -780,7 +816,7 @@ export function renderHtml(rec: RenderRecord): string {
 <body data-pagefind-body>
   <span data-pagefind-meta="stem:${esc(rec.stem)}"></span>
   <span data-pagefind-meta="canvas:${escAttr(rec.canvas)}"></span>
-  <span data-pagefind-meta="imgw:${rec.img_w}"></span>
+${rec.page !== undefined ? `  <span data-pagefind-meta="page:${rec.page}"></span>\n` : ""}  <span data-pagefind-meta="imgw:${rec.img_w}"></span>
   <span data-pagefind-meta="imgh:${rec.img_h}"></span>
   <span data-pagefind-meta="region:${escAttr(rec.region)}"></span>
   <span data-pagefind-meta="words:${rec.word_ids.join(",")}"></span>
@@ -822,6 +858,103 @@ function escapeRegex(s: string): string {
  * Segment all configured sources into staging pages (in-memory).
  * Mirror of segment_sources() in indexer/segmenter.py.
  */
+function normalizeOrderStem(value: string, mapping: Record<string, unknown>): string {
+  let stem = value.trim().split(/[/\\]/).pop() ?? "";
+  const dot = stem.lastIndexOf(".");
+  if (dot > 0) stem = stem.slice(0, dot);
+  const patterns = ((mapping["stem"] ?? {}) as Record<string, unknown>);
+  const rx = patterns["stripPrefixRegex"];
+  if (typeof rx === "string" && rx) stem = stem.replace(new RegExp(rx), "");
+  for (const suffix of (patterns["stripSuffixes"] as string[] | undefined) ?? []) {
+    if (stem.endsWith(suffix)) stem = stem.slice(0, stem.length - suffix.length);
+  }
+  return stem;
+}
+
+function jsonPathValues(doc: unknown, expr: string): string[] {
+  let current: unknown[] = [doc];
+  for (const segment of expr.split(".")) {
+    if (!segment) continue;
+    const m = /^([^\[\]]+)?(?:\[(\*|\d+)\])?$/.exec(segment);
+    if (!m) throw new Error(`unsupported json path segment: ${segment} in ${expr}`);
+    const [, key, index] = m;
+    const nxt: unknown[] = [];
+    for (const node of current) {
+      let val: unknown = node;
+      if (key) val = (node as Record<string, unknown> | null)?.[key];
+      if (index === "*") {
+        if (Array.isArray(val)) {
+          for (const item of val) nxt.push(item as unknown);
+        }
+      } else if (index !== undefined) {
+        if (Array.isArray(val) && Number(index) < val.length) nxt.push(val[Number(index)]);
+      } else {
+        nxt.push(val);
+      }
+    }
+    current = nxt;
+  }
+  return current.flatMap((v) =>
+    v === null || v === undefined || (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") || String(v) === ""
+      ? []
+      : [String(v)],
+  );
+}
+
+/** Derive 1-based page numbers from an order document (mapping-driven).
+
+ * XML/HTML documents are segmented by the mapping's `pageOrder:`
+ * binding for their detected format; JSON manifests use the binding's
+ * JSON path. Throws on unrecognised documents, empty extractions, or
+ * duplicate stems. Mirror of derive_page_order() in segmenter.py. */
+export function derivePageOrder(filepath: string, mapping?: Record<string, unknown>): Map<string, number> {
+  const m = mapping ?? loadIndexMapping();
+  const bindings = (m["pageOrder"] ?? {}) as Record<string, Record<string, unknown>>;
+  const dot = filepath.lastIndexOf(".");
+  const suffix = dot >= 0 ? filepath.slice(dot).toLowerCase() : "";
+  let rawStems: string[] = [];
+
+  if (suffix === ".json") {
+    const binding = bindings["manifest"];
+    if (!binding || !("json" in binding)) {
+      throw new Error(`${filepath}: no pageOrder.manifest binding in mapping`);
+    }
+    const doc: unknown = JSON.parse(readFileSync(filepath, "utf-8"));
+    rawStems = jsonPathValues(doc, String(binding["json"]));
+  } else if (SOURCE_SUFFIXES.has(suffix)) {
+    let tree: SegNode;
+    try {
+      tree = loadTree(readFileSync(filepath, "utf-8"));
+    } catch (e) {
+      throw new Error(`${filepath}: cannot parse page order document: ${String(e)}`);
+    }
+    const fmt = detectOnTree(tree, m);
+    const binding = fmt ? bindings[fmt] : undefined;
+    if (!binding) {
+      throw new Error(`${filepath}: unrecognised page order document format`);
+    }
+    for (const el of select(tree, binding)) {
+      const raw = extractText(el, binding["stem"], new Map(), "");
+      if (!raw) {
+        throw new Error(`${filepath}: pageOrder element without stem (${String(binding["stem"])})`);
+      }
+      rawStems.push(raw);
+    }
+  } else {
+    throw new Error(`${filepath}: unsupported page order document (expected XML/HTML/JSON)`);
+  }
+
+  const order = new Map<string, number>();
+  rawStems.forEach((raw, i) => {
+    const stem = normalizeOrderStem(raw, m);
+    if (!stem) throw new Error(`${filepath}: empty stem derived from ${JSON.stringify(raw)}`);
+    if (order.has(stem)) throw new Error(`${filepath}: duplicate stem in page order: ${stem}`);
+    order.set(stem, i + 1);
+  });
+  if (!order.size) throw new Error(`${filepath}: page order document yielded no pages`);
+  return order;
+}
+
 export function segmentSources(
   entries: NormalizedSource[],
   outputDir?: string,
@@ -830,6 +963,7 @@ export function segmentSources(
     docRoots: Record<string, SegNode>,
     mapping: Record<string, unknown>,
   ) => { facets: Record<string, Array<Record<string, Set<string>>>>; stats: FacetStats },
+  entitiesAliasMaps?: Record<string, Record<string, string>>,
 ): SegmentedPage[] {
   interface Cand { rank: number; entryIdx: number; path: string; mapping: Record<string, unknown> }
   const byStem = new Map<string, Cand>();
@@ -878,9 +1012,20 @@ export function segmentSources(
   if (Object.keys(parsedByStem).length && extractFacetsFn) {
     const anyMapping = mappings[Object.keys(mappings)[0]!]!;
     facetsByStem = extractFacetsFn(parsedByStem, docRoots, anyMapping).facets;
+    if (entitiesAliasMaps) {
+      for (const stemFacets of Object.values(facetsByStem)) {
+        for (const lineFacets of stemFacets) {
+          for (const [key, amap] of Object.entries(entitiesAliasMaps)) {
+            const cur = lineFacets[key];
+            if (cur) lineFacets[key] = new Set([...cur].map((v) => amap[v] ?? v));
+          }
+        }
+      }
+    }
   }
 
   const pages: SegmentedPage[] = [];
+  const orderMaps = new Map<number, Map<string, number>>();
   for (const [stem, cand] of stemsSorted) {
     const parsed = parsedByStem[stem]!;
     const entry = entries[cand.entryIdx]!;
@@ -889,7 +1034,20 @@ export function segmentSources(
       mkdirSync(recordsDir, { recursive: true });
       writeFileSync(join(recordsDir, `${stem}.json`), `${JSON.stringify(recordsSidecar(parsed), null, 1)}\n`);
     }
-    const recs = lineRecords(parsed, facetsByStem[stem] ?? []);
+    let pageNo: number | undefined;
+    const orderFrom = entry.pageOrderFrom;
+    if (orderFrom) {
+      if (!orderMaps.has(cand.entryIdx)) {
+        orderMaps.set(cand.entryIdx, derivePageOrder(orderFrom, cand.mapping));
+      }
+      const omap = orderMaps.get(cand.entryIdx)!;
+      const found = omap.get(stem);
+      if (found === undefined) {
+        throw new Error(`${cand.path}: stem '${stem}' not in page order document ${orderFrom}`);
+      }
+      pageNo = found;
+    }
+    const recs = lineRecords(parsed, facetsByStem[stem] ?? [], pageNo);
     const relDir = relative(entry.dir, join(cand.path, ".."));
     const prefix = relDir && relDir !== "." ? `${relDir.split(sep).join("/")}/` : "";
     recs.forEach((rec, i) => {
