@@ -158,8 +158,8 @@ export function resolveIndex(
     outputDir = join(sourceDir, "pagefind");
   }
 
-  const include = (filesCfg.include as string[] | undefined) ?? [...DEFAULT_INCLUDE];
-  const exclude = (filesCfg.exclude as string[] | undefined) ?? null;
+  const include = (filesCfg.include) ?? [...DEFAULT_INCLUDE];
+  const exclude = (filesCfg.exclude) ?? null;
 
   const contentSection = (config as Record<string, unknown>).content;
   if (contentSection === undefined) {
@@ -169,7 +169,7 @@ export function resolveIndex(
   const contentCfg = requireMapping(contentSection, "content");
   const ignore = ("ignore" in contentCfg ? (contentCfg.ignore as string | string[]) : null);
 
-  let urlHandling = (config.url_handling as string | undefined) ?? "default";
+  let urlHandling = (config.url_handling) ?? "default";
   if (urlHandling !== "default" && urlHandling !== "redirect") {
     log.warning(`Unknown url_handling option '${urlHandling}', falling back to 'default'`);
     urlHandling = "default";
@@ -206,11 +206,11 @@ export function selectIndexes(named: NamedIndex[], requested?: string[]): NamedI
 }
 
 export interface CliArgs {
-  source?: string;
+  source?: string | undefined;
   config: string;
-  output?: string;
+  output?: string | undefined;
   /** Repeatable --index NAME values; undefined = all indexes. */
-  index?: string[];
+  index?: string[] | undefined;
   limit: number;
   debug: boolean;
 }
@@ -300,7 +300,7 @@ options:
     process.stderr.write("pagefind-indexer: error: the following arguments are required: -c/--config\n");
     process.exit(2);
   }
-  return { source, config: config!, output, index, limit, debug };
+  return { source, config: config, output, index, limit, debug };
 }
 
 /** Mirror of Python _is_path_inside(): normalized prefix check. */

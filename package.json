@@ -35,17 +35,20 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "lint": "eslint ts/src ts/test",
     "test": "npm run build && node --test \"ts/test/*.test.mjs\"",
     "test:py": "python3 -m pytest tests -q"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
-    "js-yaml": "^4.1.0"
+    "domelementtype": "^2.3.0",
+    "js-yaml": "^5.6.2"
   },
   "devDependencies": {
-    "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.0.0",
-    "typescript": "^5.9.0"
+    "eslint": "^10.17.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

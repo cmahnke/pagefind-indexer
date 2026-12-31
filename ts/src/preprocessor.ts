@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import type { Element } from "domhandler";
+import { type Element } from "domhandler";
+import { ElementType } from "domelementtype";
 import { readFileSync } from "node:fs";
 import { log } from "./log.js";
 import { typeFn, variants } from "./wikidata.js";
@@ -51,7 +52,7 @@ export function getRedirectUrl(htmlContent: string): string | null {
     const content = $(meta).attr("content")!;
     const match = content.match(/url\s*=\s*(?:["'](.*?)["']|([^;]+))/i);
     if (match) {
-      return match[1] !== undefined ? match[1]! : match[2]!.trim();
+      return match[1] !== undefined ? match[1] : match[2]!.trim();
     }
   }
   return null;
@@ -172,11 +173,11 @@ export function generateCssSelector(
   // Ancestor chain (Python find_parents, excluding [document]).
   const ancestors: Element[] = [];
   let parent: Element | null =
-    nodeEl.parent && nodeEl.parent.type === "tag" ? (nodeEl.parent as Element) : null;
-  while (parent && parent.type === "tag") {
+    nodeEl.parent && nodeEl.parent.type === ElementType.Tag ? (nodeEl.parent) : null;
+  while (parent && parent.type === ElementType.Tag) {
     ancestors.push(parent);
     parent =
-      parent.parent && parent.parent.type === "tag" ? (parent.parent as Element) : null;
+      parent.parent && parent.parent.type === ElementType.Tag ? (parent.parent) : null;
   }
   ancestors.reverse();
   const pathNodes = [...ancestors, nodeEl];
@@ -196,17 +197,17 @@ export function generateCssSelector(
     }
 
     const parentEl = current.parent;
-    if (parentEl && parentEl.type === "tag" && name !== "html") {
+    if (parentEl && parentEl.type === ElementType.Tag && name !== "html") {
       const siblings = (parentEl.children ?? []).filter(
-        (s): s is Element => s.type === "tag" && s.tagName.toLowerCase() === name,
+        (s): s is Element => s.type === ElementType.Tag && s.tagName.toLowerCase() === name,
       );
       if (siblings.length > 1) {
-        const idx = siblings.indexOf(current as never);
+        const idx = siblings.indexOf(current);
         if (idx >= 0) {
           part += `:nth-of-type(${idx + 1})`;
         }
       }
-    } else if (parentEl && parentEl.type === "root" && name !== "html") {
+    } else if (parentEl && parentEl.type === ElementType.Root && name !== "html") {
       // Python: current_node.parent is the [document] soup for <html> only;
       // other top-level elements still get nth-of-type. <html> is the only
       // element whose parent is the document root in a full document, so
@@ -221,7 +222,7 @@ export function generateCssSelector(
   const topmost =
     ancestors.length > 0 ? ancestors[0]! : nodeEl;
   try {
-    const found = $(topmost).find(fullSelector).toArray() as Element[];
+    const found = $(topmost).find<Element>(fullSelector).toArray();
     // Also consider the topmost element itself matching (when selector
     // describes a path starting at an ancestor of topmost's parent).
     const selfMatch = $(topmost).is(fullSelector) ? [topmost] : [];
@@ -321,6 +322,8 @@ function pythonStr(v: unknown): string {
   if (v === true) return "True";
   if (v === false) return "False";
   if (v === null || v === undefined) return "None";
+  // Mirror Python str() for remaining (object) values from YAML args.
+  // eslint-disable-next-line @typescript-eslint/no-base-to-string
   return String(v);
 }
 
@@ -342,15 +345,15 @@ async function callFunction(
     if (name === "extract") {
       return fn(
         node,
-        (keyword.attribute as string | null | undefined) ?? null,
-        (keyword.pattern as string | null | undefined) ?? null,
-        (keyword.ignore_unchanged as boolean | string | undefined) ?? false,
+        (keyword.attribute) ?? null,
+        (keyword.pattern) ?? null,
+        (keyword.ignore_unchanged) ?? false,
       );
     }
     return fn(
       node,
-      (keyword.attribute as string | null | undefined) ?? "data-wikidata-entity",
-      (keyword.lang as string | undefined) ?? "en",
+      (keyword.attribute) ?? "data-wikidata-entity",
+      (keyword.lang) ?? "en",
     );
   }
   return fn(node, ...positional);
@@ -366,8 +369,8 @@ export async function preprocessHtml(
 ): Promise<string> {
   const langEls = $("html[lang]").toArray();
   let lang: string;
-  if (langEls.length > 0 && $(langEls[0]!).attr("lang")) {
-    lang = $(langEls[0]!).attr("lang")!;
+  if (langEls.length > 0 && $(langEls[0]).attr("lang")) {
+    lang = $(langEls[0]).attr("lang")!;
   } else {
     lang = DEFAULT_LANG;
   }
@@ -452,11 +455,11 @@ export async function preprocessHtml(
       const valueDef = Object.values(fieldDef)[0];
       if (isPlainObject(valueDef)) {
         if ("function" in valueDef) {
-          let attrVal: unknown;
+          let attrVal: string | null | undefined;
           try {
             const fnName = String(valueDef.function);
             if ("args" in valueDef && isPlainObject(valueDef.args)) {
-              attrVal = await callFunction(fnName, adaptNode($, el), [], valueDef.args as Record<string, unknown>);
+              attrVal = await callFunction(fnName, adaptNode($, el), [], valueDef.args);
             } else if ("args" in valueDef && Array.isArray(valueDef.args)) {
               attrVal = await callFunction(fnName, adaptNode($, el), valueDef.args as unknown[], null);
             } else {

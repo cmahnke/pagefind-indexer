@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "rootDir": ".",
+    "allowJs": true,
+    "checkJs": true,
+    "outDir": "dist-test"
+  },
+  "include": ["ts/test/**/*.mjs"]
+}

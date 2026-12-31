@@ -24,18 +24,37 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = join(ROOT, "tests", "fixtures");
+/** @typedef {{elements: unknown, redirect_url: string | null, url: string}} ExpectedEntry */
+/** @type {Record<string, ExpectedEntry>} */
 const EXPECTED = JSON.parse(readFileSync(join(FIXTURES, "expected", "preprocess.json"), "utf-8"));
+/** @type {string[]} */
 const EXPECTED_FILES = JSON.parse(readFileSync(join(FIXTURES, "expected", "file-list.json"), "utf-8"));
+/** @type {Record<string, ExpectedEntry>} */
 const EXPECTED_TITLE = JSON.parse(readFileSync(join(FIXTURES, "expected", "preprocess-title.json"), "utf-8"));
+/** @type {string[]} */
 const EXPECTED_TITLE_FILES = JSON.parse(readFileSync(join(FIXTURES, "expected", "file-list-title.json"), "utf-8"));
 const CONFIG = loadConfig(join(FIXTURES, "config.yaml"));
 const CONFIG_TITLE = loadConfig(join(FIXTURES, "config-title.yaml"));
+assert.ok(CONFIG);
+assert.ok(CONFIG_TITLE);
+const CONFIG_INDEX = CONFIG.index;
+const CONFIG_TITLE_INDEX = CONFIG_TITLE.index;
+assert.ok(CONFIG_INDEX);
+assert.ok(CONFIG_TITLE_INDEX);
 
+/**
+ * @typedef {{tag: string, id: string | null, class: string | null, attrs: Record<string, string>}} AttrEntry
+ * @param {string} html
+ * @returns {AttrEntry[]}
+ */
 function attrsOf(html) {
   const $ = parseHtml(html);
+  /** @type {AttrEntry[]} */
   const out = [];
   $("*").each((_, el) => {
-    const attribs = el.attribs ?? {};
+    const elAny = /** @type {{attribs?: Record<string, string>, tagName?: string}} */ (/** @type {unknown} */ (el));
+    const attribs = elAny.attribs ?? {};
+    /** @type {Record<string, string>} */
     const attrs = {};
     for (const [k, v] of Object.entries(attribs)) {
       if (k.startsWith("data-pagefind-")) attrs[k] = v;
@@ -43,7 +62,7 @@ function attrsOf(html) {
     if (Object.keys(attrs).length === 0) return;
     const cls = attribs.class ? attribs.class.split(/\s+/).filter(Boolean).join(" ") : null;
     out.push({
-      tag: el.tagName.toLowerCase(),
+      tag: (elAny.tagName ?? "").toLowerCase(),
       id: attribs.id ?? null,
       class: cls || null,
       attrs,
@@ -56,6 +75,10 @@ function attrsOf(html) {
 
 test("file list matches oracle", () => {
   const filesCfg = CONFIG.files;
+  assert.ok(filesCfg);
+  assert.ok(filesCfg.source);
+  assert.ok(filesCfg.include);
+  assert.ok(CONFIG.content);
   const result = createFileList(
     join(FIXTURES, filesCfg.source.replace(/^tests\/fixtures\//, "")) === join(FIXTURES, "site")
       ? join(FIXTURES, "site")
@@ -76,6 +99,7 @@ test("file list matches oracle", () => {
 });
 
 test("purePathMatch/fullMatch pathlib semantics", () => {
+  /** @type {Array<[string, string, boolean, boolean]>} */
   const cases = [
     // [path, pattern, match, full]
     ["index.html", "**/*.html", false, true],
@@ -138,11 +162,19 @@ test("extract text/attribute/pattern", () => {
   const $ = parseHtml('<html lang="en"><body class="section-blog extra"><p>Hello <b>World</b> again</p></body></html>');
   const p = $("p")[0];
   const body = $("body")[0];
+  assert.ok(p);
+  assert.ok(body);
   // Build EnrichmentNode adapters via the same shape as preprocessor internals:
+  /**
+   * @param {import("domhandler").Element} el
+   * @returns {import("../../dist/index.js").EnrichmentNode}
+   */
   const mk = (el) => ({
     get text() { return $(el).text(); },
     get name() { return el.tagName.toLowerCase(); },
+    /** @param {string} a */
     hasAttr: (a) => $(el).attr(a) !== undefined,
+    /** @param {string} a */
     getAttr: (a) => {
       const v = $(el).attr(a);
       if (v === undefined) return undefined;
@@ -166,12 +198,14 @@ test("getRedirectUrl", () => {
 test("generateCssSelector simple", () => {
   const $ = parseHtml('<html lang="en"><body><div id="main"><p class="intro lead">H</p><p>second</p></div></body></html>');
   const p = $("p")[0];
+  assert.ok(p);
   assert.equal(generateCssSelector($, p), "html > body > div#main > p.intro.lead:nth-of-type(1)");
 });
 
 test("generateCssSelector leading-digit id returns null (Python quirk)", () => {
   const $ = parseHtml('<html lang="en"><body><div id="123abc"><p class="a.b c:d">H</p><p>second</p></div></body></html>');
   const p = $("p")[0];
+  assert.ok(p);
   assert.equal(generateCssSelector($, p), null);
 });
 
@@ -183,14 +217,21 @@ test("loadConfig errors", () => {
   assert.equal(loadConfig(f), undefined);
   const j = join(dir, "c.json");
   writeFileSync(j, '{"files": {"source": "x"}}');
-  assert.equal(loadConfig(j).files.source, "x");
+  const cfgJson = loadConfig(j);
+  assert.ok(cfgJson);
+  assert.ok(cfgJson.files);
+  assert.equal(cfgJson.files.source, "x");
   const y = join(dir, "c.yaml");
   writeFileSync(y, "files:\n  source: y\n");
-  assert.equal(loadConfig(y).files.source, "y");
+  const cfgYaml = loadConfig(y);
+  assert.ok(cfgYaml);
+  assert.ok(cfgYaml.files);
+  assert.equal(cfgYaml.files.source, "y");
 });
 
 // ---------------------------------------------------------------- parity
 
+/** @param {string} rel */
 function urlOf(rel) {
   let url = "/" + rel;
   if (url.endsWith("/index.html")) url = url.slice(0, url.length - "index.html".length);
@@ -199,8 +240,9 @@ function urlOf(rel) {
 
 for (const rel of Object.keys(EXPECTED).sort()) {
   test(`preprocess parity: ${rel}`, async () => {
-    const processed = await preprocessHtmlFile(join(FIXTURES, "site", rel), CONFIG.index);
+    const processed = await preprocessHtmlFile(join(FIXTURES, "site", rel), CONFIG_INDEX);
     const expected = EXPECTED[rel];
+    assert.ok(expected);
     assert.deepEqual(attrsOf(processed), expected.elements);
     assert.equal(getRedirectUrl(processed), expected.redirect_url);
     assert.equal(urlOf(rel), expected.url);
@@ -209,8 +251,9 @@ for (const rel of Object.keys(EXPECTED).sort()) {
 
 for (const rel of Object.keys(EXPECTED_TITLE).sort()) {
   test(`preprocess title parity: ${rel}`, async () => {
-    const processed = await preprocessHtmlFile(join(FIXTURES, "title-site", rel), CONFIG_TITLE.index);
+    const processed = await preprocessHtmlFile(join(FIXTURES, "title-site", rel), CONFIG_TITLE_INDEX);
     const expected = EXPECTED_TITLE[rel];
+    assert.ok(expected);
     assert.deepEqual(attrsOf(processed), expected.elements);
     assert.equal(getRedirectUrl(processed), expected.redirect_url);
     assert.equal(urlOf(rel), expected.url);
@@ -219,6 +262,10 @@ for (const rel of Object.keys(EXPECTED_TITLE).sort()) {
 
 test("file list title matches oracle", () => {
   const filesCfg = CONFIG_TITLE.files;
+  assert.ok(filesCfg);
+  assert.ok(filesCfg.source);
+  assert.ok(filesCfg.include);
+  assert.ok(CONFIG_TITLE.content);
   const resolved = createFileList(
     join(ROOT, filesCfg.source),
     filesCfg.include,

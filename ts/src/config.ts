@@ -44,7 +44,7 @@ export function flattenConfigDocs(docs: unknown[]): IndexerConfig[] {
         entries.push(entry as IndexerConfig);
       }
     } else {
-      entries.push(m as IndexerConfig);
+      entries.push(m);
     }
   }
   if (entries.length === 0) {
@@ -96,9 +96,10 @@ export function loadAllConfigs(configFile: string): IndexerConfig[] | undefined 
     const text = readFileSync(configFile, "utf-8");
     let docs: unknown[];
     if (ext.toLowerCase() === ".json" || ext.toLowerCase() === ".jsonc") {
-      docs = [JSON.parse(text) as LoadedConfig];
+      const parsed: unknown = JSON.parse(text);
+      docs = [parsed];
     } else if (ext.toLowerCase() === ".yaml" || ext.toLowerCase() === ".yml") {
-      docs = loadAll(text) as unknown[];
+      docs = loadAll(text);
     } else {
       printErr(`Error: Configuration file '${configFile}' must be JSON or YAML.`);
       return undefined;
@@ -176,5 +177,5 @@ export function normalizePagefindConfig(raw: unknown): PagefindIndexConfig {
     }
     normalized[key] = value;
   }
-  return normalized as PagefindIndexConfig;
+  return normalized;
 }

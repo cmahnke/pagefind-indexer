@@ -80,7 +80,8 @@ async function sparqlGet(query: string): Promise<unknown> {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} ${response.statusText}`);
     }
-    return response.json();
+    const data: unknown = await response.json();
+    return data;
   });
 }
 
@@ -88,7 +89,7 @@ export async function getLabels(qid: string, lang: string): Promise<string> {
   if (qid in wikidataCache) {
     const byLang = wikidataCache[qid]!;
     if (lang in byLang && byLang[lang]!.labels !== undefined) {
-      return byLang[lang]!.labels!;
+      return byLang[lang]!.labels;
     }
     byLang[lang] = {};
   } else {
@@ -126,11 +127,11 @@ export async function getLabels(qid: string, lang: string): Promise<string> {
     const altLabels: string[] = [];
     for (const binding of data.results.bindings) {
       if ("altLabel" in binding) {
-        altLabels.push(binding.altLabel!.value);
+        altLabels.push(binding.altLabel.value);
       }
     }
     wikidataCache[qid]![lang]!.labels = altLabels.join(";");
-    return wikidataCache[qid]![lang]!.labels!;
+    return wikidataCache[qid]![lang]!.labels;
   } catch (e) {
     if (e instanceof SyntaxError) {
       printErr("Error decoding JSON response from Wikidata.");
@@ -179,7 +180,7 @@ export async function getBaseType(
   if (qid in wikidataCache) {
     const byLang = wikidataCache[qid]!;
     if (lang in byLang && byLang[lang]!.base_type !== undefined) {
-      return byLang[lang]!.base_type!;
+      return byLang[lang]!.base_type;
     }
     byLang[lang] = {};
   } else {
@@ -226,7 +227,7 @@ export async function getBaseType(
         qid: baseClassQid,
         label: baseClassLabel,
       };
-      return wikidataCache[qid]![lang]!.base_type!;
+      return wikidataCache[qid]![lang]!.base_type;
     }
     return null; // No base class found from the predefined list
   } catch (e) {

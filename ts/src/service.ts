@@ -63,7 +63,7 @@ export class PagefindService {
     this._bin = getExecutable();
   }
 
-  async launch(): Promise<this> {
+  launch(): Promise<this> {
     log.debug(`launching ${this._bin}`);
     const child = spawn(this._bin, ["--service"], {
       cwd: process.cwd(),
@@ -88,7 +88,7 @@ export class PagefindService {
         this._rejectAll(new Error(`pagefind service exited with code ${code}`));
       }
     });
-    return this;
+    return Promise.resolve(this);
   }
 
   private _rejectAll(err: Error): void {
@@ -102,24 +102,41 @@ export class PagefindService {
       const frame = this._buffer.slice(0, idx);
       this._buffer = this._buffer.slice(idx + 1);
       if (frame.length === 0) continue;
-      let resp: { message_id?: number | null; payload: InternalResponsePayload };
+      let parsed: unknown;
       try {
-        resp = JSON.parse(Buffer.from(frame, "base64").toString("utf-8"));
+        parsed = JSON.parse(Buffer.from(frame, "base64").toString("utf-8"));
       } catch {
         continue; // mirror Python: json.loads failure is not handled there either; skip noise lines
       }
+      if (typeof parsed !== "object" || parsed === null) continue;
+      const candidate = parsed as { message_id?: unknown; payload?: unknown };
+      if (
+        typeof candidate.payload !== "object" ||
+        candidate.payload === null ||
+        typeof (candidate.payload as { type?: unknown }).type !== "string" ||
+        (candidate.message_id !== undefined && candidate.message_id !== null && typeof candidate.message_id !== "number")
+      ) {
+        continue;
+      }
+      const resp: { message_id?: number | null | undefined; payload: InternalResponsePayload } = {
+        message_id: candidate.message_id,
+        payload: candidate.payload as InternalResponsePayload,
+      };
       this._handleResponse(resp);
     }
   }
 
-  private _handleResponse(resp: { message_id?: number | null; payload: InternalResponsePayload }): void {
+  private _handleResponse(resp: { message_id?: number | null | undefined; payload: InternalResponsePayload }): void {
     let messageId = resp.message_id ?? null;
     if (messageId === null) {
-      const err = resp.payload as { type?: string; original_message?: string | null };
-      if (err && typeof err === "object" && err.original_message != null) {
+      const errPayload = resp.payload.type === "Error" ? resp.payload : null;
+      if (errPayload && errPayload.original_message != null) {
         try {
-          const sent = JSON.parse(err.original_message) as { message_id?: number };
-          if (sent.message_id !== undefined) messageId = sent.message_id;
+          const sent: unknown = JSON.parse(errPayload.original_message);
+          if (typeof sent === "object" && sent !== null) {
+            const mid = (sent as { message_id?: unknown }).message_id;
+            if (typeof mid === "number") messageId = mid;
+          }
         } catch {
           /* ignore */
         }
@@ -131,7 +148,7 @@ export class PagefindService {
     this._responses.delete(messageId);
     const payload = resp.payload;
     if (payload.type === "Error") {
-      pending.reject(new Error((payload as { message: string }).message));
+      pending.reject(new Error(payload.message));
     } else {
       pending.resolve(payload);
     }
@@ -156,7 +173,7 @@ export class PagefindService {
     this._backend!.stdin!.write(encodeRequest(req));
     const result = await promise;
     if (result.type === "GetFiles") {
-      const files = (result as { files: Array<{ content: string }> }).files;
+      const files = result.files;
       const chars = files.reduce((n, f) => n + f.content.length, 0);
       log.debug(`received response: <${files.length} files, ${chars} chars>`);
     } else {
@@ -174,14 +191,14 @@ export class PagefindService {
     log.debug(`creating index with config: ${JSON.stringify(serviceConfig)}`);
     const result = await this.send({ type: "NewIndex", config: serviceConfig });
     if (result.type !== "NewIndex") throw new Error(`Unexpected NewIndex response: ${result.type}`);
-    return new PagefindIndex(config, this, (result as { index_id: number }).index_id);
+    return new PagefindIndex(config, this, result.index_id);
   }
 
   async close(): Promise<void> {
     log.debug("waiting for all responses to be resolved");
     try {
       await Promise.race([
-        Promise.allSettled([...this._responses.values()].map((p) => new Promise((r) => {
+        Promise.allSettled([...this._responses.values()].map(() => new Promise<void>((r) => {
           // settle when the underlying promise settles; implemented via
           // wrapping below — simpler: just wait for map to empty.
           void r;
@@ -277,13 +294,14 @@ export class PagefindIndex {
       file_path: opts.sourcePath ?? null,
     });
     if (result.type !== "IndexedFile") throw new Error(`Unexpected AddFile response: ${result.type}`);
-    return result as unknown as { type: string; page_word_count: number; page_url: string; page_meta: Record<string, string> };
+    return result;
   }
 
   async addDirectory(path: string, glob?: string | null): Promise<{ type: string; page_count: number }> {
     const { service, indexId } = this.assertStarted();
     const result = await service.send({ type: "AddDir", index_id: indexId, path, glob: glob ?? null });
-    return result as unknown as { type: string; page_count: number };
+    if (result.type !== "IndexedDir") throw new Error(`Unexpected AddDir response: ${result.type}`);
+    return result;
   }
 
   async addCustomRecord(opts: {
@@ -305,14 +323,15 @@ export class PagefindIndex {
       filters: opts.filters ?? null,
       sort: opts.sort ?? null,
     });
-    return result as unknown as { type: string; page_word_count: number; page_url: string; page_meta: Record<string, string> };
+    if (result.type !== "IndexedFile") throw new Error(`Unexpected AddRecord response: ${result.type}`);
+    return result;
   }
 
   async getFiles(): Promise<Array<{ path: string; content: Buffer }>> {
     const { service, indexId } = this.assertStarted();
     const result = await service.send({ type: "GetFiles", index_id: indexId });
     if (result.type !== "GetFiles") throw new Error(`Unexpected GetFiles response: ${result.type}`);
-    const files = (result as unknown as { files: Array<{ path: string; content: string }> }).files;
+    const files = result.files;
     return files.map((f) => ({ path: f.path, content: Buffer.from(f.content, "base64") }));
   }
 

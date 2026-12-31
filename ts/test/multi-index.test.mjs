@@ -2,7 +2,7 @@
 // Expectations are identical to tests/test_indexer_multi.py (Python).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -31,24 +31,38 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = join(ROOT, "tests", "fixtures");
 const GOLDEN = join(FIXTURES, "golden");
+/** @typedef {{files: Record<string, unknown>, content_ignore: unknown, url_handling_default: string, pagefind_normalized: unknown}} ResolvedGolden */
+/** @type {Record<string, ResolvedGolden>} */
 const RESOLVED = JSON.parse(readFileSync(join(GOLDEN, "resolved-legacy.json"), "utf-8"));
+/** @typedef {{multi: unknown}} MultiResolvedGolden */
+/** @type {MultiResolvedGolden} */
 const MULTI_RESOLVED = JSON.parse(readFileSync(join(GOLDEN, "multi-resolved.json"), "utf-8"));
 
+/**
+ * @param {string} fname
+ * @returns {import("../../dist/index.js").NamedIndex[]}
+ */
 function namedOf(fname) {
-  return normalizeIndexes(loadAllConfigs(join(FIXTURES, fname)));
+  const entries = loadAllConfigs(join(FIXTURES, fname));
+  assert.ok(entries);
+  return normalizeIndexes(entries);
 }
 
 // ------------------------------------------------------------ legacy compat
 
-for (const [key, fname] of [
+/** @type {Array<[string, string]>} */
+const legacyPairs = [
   ["config", "config.yaml"],
   ["config-title", "config-title.yaml"],
   ["config-pagefind", "config-pagefind.yaml"],
-]) {
+];
+for (const [key, fname] of legacyPairs) {
   test(`legacy resolve matches golden (no CLI): ${key}`, () => {
     const cfg = loadConfig(join(FIXTURES, fname));
+    assert.ok(cfg);
     const r = resolveIndex(cfg);
     const g = RESOLVED[key];
+    assert.ok(g);
     assert.equal(r.sourceDir, g.files.source);
     assert.equal(r.outputDir, g.files.resolved_output_no_cli);
     assert.deepEqual(r.include, g.files.include);
@@ -61,6 +75,7 @@ for (const [key, fname] of [
 
 test("cli output/source override config (deviation fence)", () => {
   const cfg = loadConfig(join(FIXTURES, "config.yaml"));
+  assert.ok(cfg);
   assert.equal(resolveIndex(cfg, undefined, "cli/out").outputDir, "cli/out");
   assert.equal(resolveIndex(cfg, "cli/src").sourceDir, "cli/src");
 });
@@ -78,9 +93,9 @@ for (const fname of ["config-multi.yaml", "config-indexes.yaml", "config-indexes
 }
 
 test("multi loader cross-format equivalence", () => {
-  const stripped = (fname) =>
+  const stripped = (/** @type {string} */ fname) =>
     namedOf(fname).map(({ name, config: c }) => [
-      name, c.files.source, c.files.output, c.files.include, c.content.ignore, c.index,
+      name, c.files?.source, c.files?.output, c.files?.include, c.content?.ignore, c.index,
     ]);
   const a = stripped("config-multi.yaml");
   assert.deepEqual(a, stripped("config-indexes.yaml"));
@@ -90,6 +105,8 @@ test("multi loader cross-format equivalence", () => {
 test("multi loadConfig returns first only", () => {
   for (const fname of ["config-multi.yaml", "config-indexes.yaml", "config-indexes.json"]) {
     const first = loadConfig(join(FIXTURES, fname));
+    assert.ok(first);
+    assert.ok(first.files);
     assert.equal(first.name, "blog");
     assert.equal(first.files.output, "tests/fixtures/out-multi-a");
   }
@@ -112,7 +129,9 @@ test("default names and empty docs", () => {
   const base = "files:\n  source: s\ncontent:\n  ignore: []\nindex:\n  body: [x]\n";
   const p = join(dir, "c.yaml");
   writeFileSync(p, base + "---\n" + base + "---\n");
-  assert.deepEqual(normalizeIndexes(loadAllConfigs(p)).map((n) => n.name), ["index-1", "index-2"]);
+  const entries = loadAllConfigs(p);
+  assert.ok(entries);
+  assert.deepEqual(normalizeIndexes(entries).map((n) => n.name), ["index-1", "index-2"]);
 });
 
 test("duplicate names rejected", () => {
@@ -120,7 +139,9 @@ test("duplicate names rejected", () => {
   const doc = "name: dup\nfiles:\n  source: s\ncontent:\n  ignore: []\nindex:\n  body: [x]\n";
   const p = join(dir, "c.yaml");
   writeFileSync(p, doc + "---\n" + doc);
-  assert.throws(() => normalizeIndexes(loadAllConfigs(p)), /duplicate/);
+  const entries = loadAllConfigs(p);
+  assert.ok(entries);
+  assert.throws(() => normalizeIndexes(entries), /duplicate/);
 });
 
 test("mixed indexes and files rejected", () => {
@@ -146,7 +167,9 @@ test("selectIndexes", () => {
 });
 
 test("resolve applyCli=false ignores CLI", () => {
-  const docs = namedOf("config-multi.yaml")[1].config;
+  const second = namedOf("config-multi.yaml")[1];
+  assert.ok(second);
+  const docs = second.config;
   const r = resolveIndex(docs, "cli/src", "cli/out", false);
   assert.equal(r.outputDir, "tests/fixtures/out-multi-b");
   assert.equal(r.sourceDir, "tests/fixtures/multi-site-b");
@@ -170,8 +193,17 @@ function binaryAvailable() {
   return existsSync(cand) ? cand : null;
 }
 
+/**
+ * @param {string} dir
+ * @returns {Record<string, string>}
+ */
 function treeHashes(dir) {
+  /** @type {Record<string, string>} */
   const result = {};
+  /**
+   * @param {string} d
+   * @param {string} prefix
+   */
   const rec = (d, prefix) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
@@ -183,6 +215,11 @@ function treeHashes(dir) {
   return result;
 }
 
+/**
+ * @param {string[]} args
+ * @param {string} cwd
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
 function runTsCli(args, cwd) {
   return spawnSync("node", [join(ROOT, "dist", "cli-bin.js"), ...args], {
     cwd,
@@ -199,11 +236,18 @@ test("e2e: multi-index builds all + golden trees + no stray pagefind", { skip: !
     const res = runTsCli(["-c", join(FIXTURES, "config-multi.yaml")], ROOT);
     assert.equal(res.status, 0, (res.stdout ?? "") + (res.stderr ?? ""));
     assert.match(res.stdout + res.stderr, /Built 2 index\(es\): blog, docs/);
-    for (const [dir, goldenName] of [[a, "multi-a"], [b, "multi-b"]]) {
+    /** @type {Array<[string, string]>} */
+    const outPairs = [[a, "multi-a"], [b, "multi-b"]];
+    for (const [dir, goldenName] of outPairs) {
       const tree = treeHashes(dir);
+      /** @type {Record<string, {sha256: string}>} */
       const golden = JSON.parse(readFileSync(join(GOLDEN, "index-trees", `${goldenName}.json`), "utf-8"));
       assert.deepEqual(Object.keys(tree).sort(), Object.keys(golden).sort());
-      for (const rel of Object.keys(tree)) assert.equal(tree[rel], golden[rel].sha256, rel);
+      for (const rel of Object.keys(tree)) {
+        const goldenEntry = golden[rel];
+        assert.ok(goldenEntry);
+        assert.equal(tree[rel], goldenEntry.sha256, rel);
+      }
     }
     assert.equal(existsSync(join(ROOT, "pagefind")), false);
   } finally {
@@ -275,9 +319,14 @@ test("e2e: legacy custom -o writes there, no stray ./pagefind", { skip: !binaryA
 
 // ------------------------------------------------------------ guards (failures-only strictness)
 
+// The guard mutations below deliberately build invalid configs, so this
+// harness is typed loosely on purpose (checkJs would otherwise require
+// casts at every mutation site).
+/** @returns {any} */
 const validCfg = () => ({ files: { source: "s" }, content: { ignore: [] }, index: { body: ["x"] } });
 
-for (const [label, mut, msg] of [
+/** @type {Array<[string, (c: any) => void, string]>} */
+const guardCases = [
   ["files null", (c) => { c.files = null; }, "'files:' section must be a mapping"],
   ["files list", (c) => { c.files = []; }, "'files:' section must be a mapping"],
   ["files str", (c) => { c.files = "x"; }, "'files:' section must be a mapping"],
@@ -290,7 +339,8 @@ for (const [label, mut, msg] of [
   ["source int", (c) => { c.files.source = 42; }, "'files.source' must be a non-empty string path"],
   ["output empty", (c) => { c.files.output = ""; }, "'files.output' must be a non-empty string path"],
   ["output int", (c) => { c.files.output = 42; }, "'files.output' must be a non-empty string path"],
-]) {
+];
+for (const [label, mut, msg] of guardCases) {
   test(`resolve guards reject: ${label}`, () => {
     const cfg = validCfg();
     mut(cfg);
@@ -323,7 +373,7 @@ test("e2e: duplicate resolved output warns", { skip: !binaryAvailable() }, () =>
   mkdirSync(site, { recursive: true });
   writeFileSync(join(site, "index.html"),
     '<!DOCTYPE html><html lang="en"><body><div class="content-container"><p>Hi</p></div></body></html>');
-  const doc = (n) =>
+  const doc = (/** @type {string} */ n) =>
     `name: ${n}\nfiles:\n  source: ${site}\n  include: ['**/*.html']\ncontent:\n  ignore: ['NOPE']\nindex:\n  body: [.content-container]\n`;
   const cfg = join(tmp, "dup.yaml");
   writeFileSync(cfg, doc("a") + "---\n" + doc("b"));

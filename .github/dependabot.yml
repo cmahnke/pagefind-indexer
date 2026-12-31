@@ -17,3 +17,27 @@ updates:
       docker:
         patterns:
         - '*'
+  # TypeScript is locked to ~6.0.3 (<6.1.0): typescript-eslint peers cap
+  # TypeScript there (TS 7 is the native port). Lift this ignore only when
+  # typescript-eslint widens its peer range. See AGENTS.md.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      typescript-tooling:
+        patterns:
+        - "typescript"
+        - "eslint"
+        - "typescript-eslint"
+        - "@typescript-eslint/*"
+        - "@types/*"
+      dependencies:
+        patterns:
+        - "cheerio"
+        - "js-yaml"
+        - "domelementtype"
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]

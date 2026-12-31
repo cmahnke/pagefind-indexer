@@ -53,6 +53,12 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Build, typecheck (src + tests) and lint
+        run: |
+          npm run build
+          npm run typecheck
+          npm run lint
+
       - name: Build and test TypeScript implementation
         run: npm test
 

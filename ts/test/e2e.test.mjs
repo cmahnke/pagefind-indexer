@@ -23,8 +23,15 @@ const CONFIG = join(FIXTURES, "config.yaml");
 const CONFIG_TITLE = join(FIXTURES, "config-title.yaml");
 const CONFIG_PAGEFIND = join(FIXTURES, "config-pagefind.yaml");
 
+/**
+ * @param {string} dir
+ * @param {string} base
+ * @returns {string[]}
+ */
 function listFiles(dir, base) {
+  /** @type {string[]} */
   const out = [];
+  /** @param {string} d */
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name);
@@ -36,7 +43,12 @@ function listFiles(dir, base) {
   return out.sort();
 }
 
+/**
+ * @param {string} dir
+ * @returns {Record<string, Buffer>}
+ */
 function readTree(dir) {
+  /** @type {Record<string, Buffer>} */
   const map = {};
   for (const rel of listFiles(dir, dir)) {
     map[rel] = readFileSync(join(dir, rel));
@@ -69,10 +81,15 @@ test("e2e: pagefind config (keep_index_url + max_fragments) parity", { skip: !bi
   runParity(CONFIG_PAGEFIND, join(FIXTURES, "out-pagefind"), (tsTree) => expectKeepAndGrouped(tsTree));
 });
 
+/** @param {Record<string, Buffer>} tree */
 function expectKeepAndGrouped(tree) {
   const frags = Object.keys(tree).filter((k) => k.startsWith("fragment/"));
   assert.equal(frags.length, 1, `expected 1 grouped fragment, got ${frags.join(", ")}`);
-  const frag = tree[frags[0]].toString("utf-8");
+  const firstFrag = frags[0];
+  assert.ok(firstFrag);
+  const fragFile = tree[firstFrag];
+  assert.ok(fragFile);
+  const frag = fragFile.toString("utf-8");
   // Grouped fragments are gzipped; check via entry meta instead: URLs are
   // asserted through the fragment file names + entry version. The URL
   // suffix itself is verified by the Python-side unit tests; here we only
@@ -80,8 +97,14 @@ function expectKeepAndGrouped(tree) {
   void frag;
 }
 
+/**
+ * @param {string} config
+ * @param {string} outDir
+ * @param {((tree: Record<string, Buffer>) => void) | undefined} [extraCheck]
+ */
 function runParity(config, outDir, extraCheck) {
   const bin = binaryAvailable();
+  assert.ok(bin);
   const pyOut = mkdtempSync(join(tmpdir(), "pf-py-"));
   const tsOut = mkdtempSync(join(tmpdir(), "pf-ts-"));
   try {
