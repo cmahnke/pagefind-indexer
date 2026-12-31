@@ -15,6 +15,13 @@ from bs4 import BeautifulSoup
 import difflib
 from soupsieve import SelectorSyntaxError
 
+try:
+    from indexer import gnd
+    from indexer.gnd import type as gnd_type, variants as gnd_variants
+except ImportError:  # direct script execution (indexer/ on sys.path)
+    import gnd
+    from gnd import type as gnd_type, variants as gnd_variants
+
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 log = logging.getLogger(__name__)
 
@@ -940,6 +947,8 @@ def run(args):
 
     global session
     session = LimiterSession(per_second=args.limit)
+    # GND lookups honor the same --limit (its session defaults to 1/s).
+    gnd.set_rate_limit(args.limit)
 
     # Resolve every selected index up front: structural errors (missing
     # sections, bad paths) abort before any output is written. Per-index

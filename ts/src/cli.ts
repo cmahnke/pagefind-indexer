@@ -11,7 +11,13 @@ import { createFileList } from "./files.js";
 import { getRedirectUrl, preprocessHtmlFile } from "./preprocessor.js";
 import { PagefindIndex } from "./service.js";
 import { setRateLimit } from "./wikidata.js";
-import type { IndexerConfig, PagefindIndexConfig, TransformPageFunction } from "./types.js";
+import { setGndRateLimit } from "./gnd.js";
+import type {
+  EnrichmentFunction,
+  IndexerConfig,
+  PagefindIndexConfig,
+  TransformPageFunction,
+} from "./types.js";
 
 export const DEFAULT_INCLUDE = ["**/*.htm", "**/*.html"];
 
@@ -102,6 +108,8 @@ export interface ResolvedIndex {
   indexConfig: Record<string, unknown>;
   /** JS/TS-config transform hook (TS implementation only), if configured. */
   transformPage?: TransformPageFunction | undefined;
+  /** Per-index custom enrichment functions (TS implementation only). */
+  functions?: Record<string, EnrichmentFunction> | undefined;
 }
 
 /** Mirror of Python _require_mapping(): section must be a non-null,
@@ -196,6 +204,25 @@ export function resolveIndex(
     transformPage = rawTransform as TransformPageFunction;
   }
 
+  // JS/TS-config custom enrichment functions (TypeScript implementation
+  // only): per-index name -> function registry for `index:` selector
+  // definitions. Same strictness as transformPage above.
+  const rawFunctions = (config as Record<string, unknown>).functions;
+  let functions: Record<string, EnrichmentFunction> | undefined;
+  if (rawFunctions !== undefined && rawFunctions !== null) {
+    const functionsMapping = requireMapping(rawFunctions, "functions");
+    const validated: Record<string, EnrichmentFunction> = {};
+    for (const [fnName, fnValue] of Object.entries(functionsMapping)) {
+      if (typeof fnValue !== "function") {
+        throw new ConfigError(
+          `'functions.${fnName}' must be a function (only supported in JS/TS configs; see docs/config.md)`,
+        );
+      }
+      validated[fnName] = fnValue as EnrichmentFunction;
+    }
+    functions = validated;
+  }
+
   return {
     sourceDir,
     outputDir,
@@ -206,6 +233,7 @@ export function resolveIndex(
     pagefindConfig: normalizePagefindConfig((config as Record<string, unknown>).pagefind),
     indexConfig,
     ...(transformPage !== undefined ? { transformPage } : {}),
+    ...(functions !== undefined ? { functions } : {}),
   };
 }
 
@@ -361,6 +389,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
 
   setRateLimit(args.limit);
+  setGndRateLimit(args.limit);
 
   // Resolve every selected index up front (mirror of Python run()):
   // structural errors abort before any output is written; per-index
@@ -430,6 +459,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
         try {
           const processed = await preprocessHtmlFile(filepath, resolved.indexConfig, {
             transformPage: resolved.transformPage,
+            functions: resolved.functions,
             relativePath,
             indexName: name,
           });

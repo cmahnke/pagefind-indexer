@@ -12,7 +12,11 @@ export type SelectorDef = string | { [selector: string]: unknown };
 
 /** Enrichment function definition (dict value in a selector definition). */
 export interface FunctionDef {
-  function: string;
+  /**
+   * Built-in/plugin name, or (JS/TS configs only) the function itself.
+   * See IndexerConfig.functions for registering named custom functions.
+   */
+  function: string | EnrichmentFunction;
   args?: unknown;
 }
 
@@ -50,6 +54,17 @@ export interface IndexerConfig {
    * See TransformPageFunction.
    */
   transformPage?: TransformPageFunction | undefined;
+  /**
+   * Custom enrichment functions for this index (TypeScript
+   * implementation only; JS/TS configs only), keyed by the name used
+   * as `function: "<name>"` in `index:` selector definitions. Entries
+   * shadow built-ins of the same name for this index only. Custom
+   * functions receive dict `args` as a single options object:
+   * `(node, args) => …` (array args are spread positionally).
+   * See EnrichmentFunction and docs/config.md ("Custom enrichment
+   * functions (plugins)").
+   */
+  functions?: Record<string, EnrichmentFunction> | undefined;
   /** Multi-index form: list of full per-index configs (no inheritance). */
   indexes?: IndexerConfig[];
   [key: string]: unknown;
@@ -61,9 +76,9 @@ export type LoadedConfig = IndexerConfig | undefined;
 /** Node accepted by enrichment functions. In Python these are bs4 Tags. */
 export interface EnrichmentNode {
   /** Text content (Python: node.text). */
-  text: string;
+  readonly text: string;
   /** Tag name, lower-cased in the Python parser (e.g. "div"). */
-  name: string;
+  readonly name: string;
   hasAttr(attr: string): boolean;
   getAttr(attr: string): string | string[] | undefined;
 }
@@ -81,12 +96,14 @@ export type EnrichmentFunction = (
  * the parser library directly. Handles are live views of the underlying
  * nodes — mutations show up in later find()/html() calls, and a handle
  * obtained before remove() keeps referencing the detached node.
+ *
+ * PageElement extends EnrichmentNode, so built-in enrichment functions
+ * imported from "pagefind-indexer" (extract, typeFn, variants,
+ * gndType, gndVariants) accept PageElement handles directly, e.g.
+ * inside transformPage. Note getAttr() follows EnrichmentNode
+ * semantics (`class` split into tokens) while attr() stays raw.
  */
-export interface PageElement {
-  /** Tag name, lower-cased (e.g. "div"). */
-  readonly name: string;
-  /** Text content of the element (including descendants). */
-  readonly text: string;
+export interface PageElement extends EnrichmentNode {
   /** Inner HTML of the element. */
   readonly html: string;
   /** Replace inner content with raw HTML (parsed as markup). */
@@ -99,12 +116,17 @@ export interface PageElement {
   attr(name: string): string | undefined;
   setAttr(name: string, value: string): void;
   removeAttr(name: string): void;
-  hasAttr(name: string): boolean;
   hasClass(cls: string): boolean;
   addClass(cls: string): void;
   removeClass(cls: string): void;
   /** Detach this element (and its subtree) from the document. */
   remove(): void;
+  /**
+   * Unique CSS selector for this element (mirrors the
+   * `generate_css_selector` enrichment function), or null when no
+   * unique selector could be generated for it.
+   */
+  generateCssSelector(): string | null;
   /** Descendant elements matching a CSS selector (excludes self). */
   find(selector: string): PageElement[];
   /** First descendant matching a CSS selector, if any. */

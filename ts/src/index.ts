@@ -41,6 +41,18 @@ export {
   wikidataCache,
   WIKIDATA_ENDPOINT,
 } from "./wikidata.js";
+export {
+  getGndLabels,
+  getGndBaseType,
+  gndType,
+  gndVariants,
+  setGndRateLimit,
+  getGndRateLimit,
+  clearGndCache,
+  gndCache,
+  normalizeGndId,
+  GND_ENDPOINT,
+} from "./gnd.js";
 export type {
   IndexerConfig,
   IndexConfig,

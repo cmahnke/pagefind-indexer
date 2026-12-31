@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   ConfigError,
+  enrichmentFunctions,
+  extract,
   loadAllConfigs,
   loadAllConfigsAsync,
   loadConfigAsync,
@@ -393,6 +395,230 @@ test("transformPage: string return is verbatim; null skips; bad return/throw rej
       /boom/,
     );
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------ plugins
+
+test("plugins: PageElement satisfies EnrichmentNode (getAttr, imported extract, generateCssSelector)", async () => {
+  const dir = mkTmp("pf-js-");
+  try {
+    const fp = writePage(dir, "index.html");
+    /** @type {unknown[]} */
+    const observed = [];
+    const processed = await preprocessHtmlFile(fp, INDEX_CONFIG, {
+      transformPage(doc) {
+        const el = doc.findOne("h1.post-title");
+        observed.push(el?.getAttr("class"));
+        observed.push(el?.attr("class"));
+        observed.push(el !== undefined ? extract(el, "class", "s/post-(.*)/$1/g") : undefined);
+        observed.push(el?.generateCssSelector());
+      },
+    });
+    assert.ok(processed !== null);
+    assert.deepEqual(observed, [
+      ["post-title"],
+      "post-title",
+      "title",
+      "html > body > div.content-container > h1.post-title",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plugins: per-index functions registry (options object, positional array, isolation)", async () => {
+  const dir = mkTmp("pf-js-");
+  try {
+    const fp = writePage(dir, "index.html");
+    const p = writeConfig(
+      dir,
+      "plugins.mjs",
+      "export default [\n" +
+        "  {\n" +
+        '    name: "plug",\n' +
+        '    files: { source: "s1" }, content: { ignore: [] },\n' +
+        "    functions: {\n" +
+        "      slugify(node, args) { const suffix = typeof args === 'string' ? args : (args?.suffix ?? ''); return node.text.toLowerCase() + suffix; },\n" +
+        "      shout(node, args) { return node.text.toUpperCase() + ':' + (args?.lang ?? '?') + ':' + (args?.suffix ?? ''); },\n" +
+        "    },\n" +
+        "    index: {\n" +
+        "      body: ['.content-container'],\n" +
+        "      meta: {\n" +
+        "        headline: [{ 'h1.post-title': { function: 'slugify', args: { suffix: '!' } } }],\n" +
+        "        shoutline: [{ p: { function: 'shout', args: { lang: '{lang}', suffix: '?' } } }],\n" +
+        "      },\n" +
+        "      filter: {\n" +
+        "        pos: [{ 'h1.post-title': { function: 'slugify', args: ['#'] } }],\n" +
+        "      },\n" +
+        "    },\n" +
+        "  },\n" +
+        "  {\n" +
+        '    name: "plain",\n' +
+        '    files: { source: "s2" }, content: { ignore: [] },\n' +
+        "    index: {\n" +
+        "      body: ['.content-container'],\n" +
+        "      meta: { cls: [{ 'h1.post-title': { function: 'extract', args: { attribute: 'class', pattern: 's/post-(.*)/$1/g' } } }] },\n" +
+        "    },\n" +
+        "  },\n" +
+        "];\n",
+    );
+    const entries = await loadAllConfigsAsync(p);
+    assert.ok(entries);
+    const e1 = entries[0];
+    const e2 = entries[1];
+    assert.ok(e1);
+    assert.ok(e2);
+
+    const r1 = resolveIndex(e1);
+    assert.equal(typeof r1.functions?.slugify, "function");
+    const processed1 = await preprocessHtmlFile(fp, r1.indexConfig, { functions: r1.functions });
+    assert.ok(processed1 !== null);
+    assert.ok(processed1.includes('data-pagefind-meta-headline="hello!"'), processed1);
+    assert.ok(processed1.includes('data-pagefind-meta-shoutline="BODY TEXT.:en:?"'), processed1);
+    assert.ok(processed1.includes('data-pagefind-filter-pos="hello#"'), processed1);
+
+    // Registry is per-index: the second index has none and built-ins work as before.
+    const r2 = resolveIndex(e2);
+    assert.equal(r2.functions, undefined);
+    const processed2 = await preprocessHtmlFile(fp, r2.indexConfig, { functions: r2.functions });
+    assert.ok(processed2 !== null);
+    assert.ok(processed2.includes('data-pagefind-meta-cls="title"'), processed2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plugins: inline function values in selector definitions (meta + title)", async () => {
+  const dir = mkTmp("pf-js-");
+  try {
+    const fp = writePage(dir, "index.html");
+    /** @type {import("../../dist/index.js").EnrichmentFunction} */
+    const inlineSlug = (node, args) => {
+      const a = /** @type {{ suffix?: string }} */ (args);
+      return node.text.toLowerCase() + (a.suffix ?? "");
+    };
+    /** @type {import("../../dist/index.js").EnrichmentFunction} */
+    const inlineTitle = (node) => node.text + "!";
+    /** @type {import("../../dist/index.js").EnrichmentFunction} */
+    const extractClass = (node, args) => {
+      const a = /** @type {{ attribute?: string | null, pattern?: string | null }} */ (args);
+      return extract(node, a.attribute ?? null, a.pattern ?? null);
+    };
+    const processed = await preprocessHtmlFile(fp, {
+      body: [".content-container"],
+      meta: {
+        slug: [{ "h1.post-title": { function: inlineSlug, args: { suffix: " (inline)" } } }],
+        cls: [{ "h1.post-title": { function: extractClass, args: { attribute: "class", pattern: "s/post-(.*)/$1/g" } } }],
+      },
+      title: [{ "h1.post-title": { function: inlineTitle } }],
+    });
+    assert.ok(processed !== null);
+    assert.ok(processed.includes('data-pagefind-meta-slug="hello (inline)"'), processed);
+    assert.ok(processed.includes('data-pagefind-meta-cls="title"'), processed);
+    assert.ok(processed.includes('data-pagefind-title="Hello!"'), processed);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plugins: resolveIndex validates functions registry", async () => {
+  const dir = mkTmp("pf-js-");
+  try {
+    const base = 'files: { source: "s" }, content: { ignore: [] }, index: { body: ["x"] }';
+    const badValue = writeConfig(dir, "bad-value.mjs", `export default { ${base}, functions: { nope: "x" } };\n`);
+    const badEntries = await loadAllConfigsAsync(badValue);
+    assert.ok(badEntries);
+    const badEntry = badEntries[0];
+    assert.ok(badEntry);
+    assert.throws(
+      () => resolveIndex(badEntry),
+      (e) => e instanceof ConfigError && /functions\.nope.*must be a function/.test(e.message),
+    );
+
+    const badSection = writeConfig(dir, "bad-section.mjs", `export default { ${base}, functions: "nope" };\n`);
+    const sectionEntries = await loadAllConfigsAsync(badSection);
+    assert.ok(sectionEntries);
+    const sectionEntry = sectionEntries[0];
+    assert.ok(sectionEntry);
+    assert.throws(
+      () => resolveIndex(sectionEntry),
+      (e) => e instanceof ConfigError && /'functions:' section must be a mapping/.test(e.message),
+    );
+
+    const nullCfg = /** @type {import("../../dist/index.js").IndexerConfig} */ (
+      /** @type {unknown} */ ({
+        files: { source: "s" },
+        content: { ignore: [] },
+        index: { body: ["x"] },
+        functions: null,
+      })
+    );
+    assert.equal(resolveIndex(nullCfg).functions, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plugins: shipped examples load with functions registry + transformPage", async () => {
+  /** @type {Array<[string, string]>} */
+  const examples = [
+    ["pagefind-index.config.ts", "shout"],
+    ["pagefind-index.config.mjs", "shout"],
+    ["plugins.config.ts", "slugify"],
+    ["plugins.config.mjs", "slugify"],
+  ];
+  for (const [fname, fnName] of examples) {
+    const entries = await loadAllConfigsAsync(join(ROOT, "examples", fname));
+    assert.ok(entries, fname);
+    const entry = entries[0];
+    assert.ok(entry);
+    assert.equal(typeof entry.transformPage, "function", fname);
+    const resolved = resolveIndex(entry);
+    assert.equal(typeof resolved.functions?.[fnName], "function", fname);
+  }
+});
+
+test("plugins: config importing 'pagefind-indexer' shares the CLI module instance", async () => {
+  // Config lives under ROOT so the bare specifier self-resolves (nearest
+  // package.json exports). Pins the assumption behind direct imports of
+  // stateful built-ins (wikidata/GND caches and rate limiters).
+  const dir = mkdtempSync(join(ROOT, ".tmp-pf-js-"));
+  try {
+    const fp = writePage(dir, "index.html");
+    const p = writeConfig(
+      dir,
+      "config.mjs",
+      'import { enrichmentFunctions, extract } from "pagefind-indexer";\n' +
+        "enrichmentFunctions.__pluginProbe = (node) => node.text;\n" +
+        "export default {\n" +
+        '  name: "probe", files: { source: "s" }, content: { ignore: [] },\n' +
+        '  index: { body: [".content-container"] },\n' +
+        "  transformPage(doc) {\n" +
+        "    const el = doc.findOne('h1.post-title');\n" +
+        "    if (el) el.setAttr('data-probe', extract(el, 'class', 's/post-(.*)/$1/g'));\n" +
+        "  },\n" +
+        "};\n",
+    );
+    const entries = await loadAllConfigsAsync(p);
+    assert.ok(entries);
+    assert.equal(
+      typeof enrichmentFunctions["__pluginProbe"],
+      "function",
+      "config import must share the CLI module instance (jiti/native identity)",
+    );
+    const entry = entries[0];
+    assert.ok(entry);
+    const resolved = resolveIndex(entry);
+    const processed = await preprocessHtmlFile(fp, resolved.indexConfig, {
+      transformPage: resolved.transformPage,
+      functions: resolved.functions,
+    });
+    assert.ok(processed !== null);
+    assert.ok(processed.includes('data-probe="title"'), processed);
+  } finally {
+    Reflect.deleteProperty(enrichmentFunctions, "__pluginProbe");
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -17,6 +17,7 @@ repository and are kept in sync by shared parity tests:
 
 * [CLI Arguments](./docs/cli.md)
 * [Configuration Guide](./docs/config.md) — including multiple named indexes per config file (multi-document YAML or `indexes:` list), each with its own `files.output` directory, selectable via `--index NAME`
+* [Writing Enrichment Plugins](./docs/plugins.md) — how to write JS/TS config enrichment plugins (`functions:` registry, inline functions, direct built-in imports), with runnable examples in `examples/plugins.config.{ts,mjs}`
 
 See also:
 * https://christianmahnke.de/en/post/configure-pagefind/
@@ -27,7 +28,7 @@ See also:
 Python:
 
 ```
-pip install 'pagefind-indexer @ git+https://github.com/cmahnke/pagefind-indexer@0.0.3'
+pip install 'pagefind-indexer @ git+https://github.com/cmahnke/pagefind-indexer@0.0.6'
 ```
 
 TypeScript (requires a `pagefind`/`pagefind_extended` binary on `PATH`,

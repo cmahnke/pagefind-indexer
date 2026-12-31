@@ -4,6 +4,7 @@ import { ElementType } from "domelementtype";
 import { readFileSync } from "node:fs";
 import { log } from "./log.js";
 import { typeFn, variants } from "./wikidata.js";
+import { gndType, gndVariants } from "./gnd.js";
 import type {
   EnrichmentFunction,
   EnrichmentNode,
@@ -66,6 +67,22 @@ export function getRedirectUrl(htmlContent: string): string | null {
   return null;
 }
 
+/**
+ * Shared EnrichmentNode.getAttr implementation (`class` split into
+ * tokens, matching BeautifulSoup's multi-valued attribute handling).
+ * PageElement.attr() intentionally stays raw; getAttr() uses this.
+ */
+function getAttrValue(
+  $: cheerio.CheerioAPI,
+  el: Element,
+  attr: string,
+): string | string[] | undefined {
+  const v = $(el).attr(attr);
+  if (v === undefined) return undefined;
+  if (attr === "class") return v.split(/\s+/).filter((c) => c !== "");
+  return v;
+}
+
 /** Node adapter: exposes the EnrichmentNode interface over a cheerio element. */
 function adaptNode($: cheerio.CheerioAPI, el: Element): EnrichmentNode & { _el: Element; _$: cheerio.CheerioAPI } {
   return {
@@ -81,10 +98,7 @@ function adaptNode($: cheerio.CheerioAPI, el: Element): EnrichmentNode & { _el: 
       return $(el).attr(attr) !== undefined;
     },
     getAttr(attr: string): string | string[] | undefined {
-      const v = $(el).attr(attr);
-      if (v === undefined) return undefined;
-      if (attr === "class") return v.split(/\s+/).filter((c) => c !== "");
-      return v;
+      return getAttrValue($, el, attr);
     },
   };
 }
@@ -127,6 +141,9 @@ function adaptElement($: cheerio.CheerioAPI, el: Element): PageElement {
     hasAttr(name: string): boolean {
       return $(el).attr(name) !== undefined;
     },
+    getAttr(name: string): string | string[] | undefined {
+      return getAttrValue($, el, name);
+    },
     hasClass(cls: string): boolean {
       return $(el).hasClass(cls);
     },
@@ -138,6 +155,9 @@ function adaptElement($: cheerio.CheerioAPI, el: Element): PageElement {
     },
     remove(): void {
       $(el).remove();
+    },
+    generateCssSelector(): string | null {
+      return generateCssSelector($, el);
     },
     find(selector: string): PageElement[] {
       return wrap($(el).find<Element>(selector).toArray());
@@ -170,6 +190,8 @@ function adaptDocument($: cheerio.CheerioAPI): PageDocument {
 export interface PreprocessHtmlOptions {
   /** JS/TS-config transform hook (see TransformPageFunction). */
   transformPage?: TransformPageFunction | undefined;
+  /** Per-index custom enrichment functions (JS/TS configs only). */
+  functions?: Record<string, EnrichmentFunction> | undefined;
   /** Source file path for the hook's TransformContext. */
   filepath?: string | undefined;
   /** Source-relative path for the hook's TransformContext. */
@@ -353,6 +375,10 @@ export const enrichmentFunctions: Record<string, EnrichmentFunction> = {
     typeFn(node, (attribute as string | null | undefined) ?? "data-wikidata-entity", (lang as string | undefined) ?? "en"),
   variants: (node, attribute, lang) =>
     variants(node, (attribute as string | null | undefined) ?? "data-wikidata-entity", (lang as string | undefined) ?? "en"),
+  gnd_type: (node, attribute, lang) =>
+    gndType(node, (attribute as string | null | undefined) ?? "data-gnd-entity", (lang as string | undefined) ?? "de"),
+  gnd_variants: (node, attribute, lang) =>
+    gndVariants(node, (attribute as string | null | undefined) ?? "data-gnd-entity", (lang as string | undefined) ?? "de"),
   generate_css_selector: (node) => {
     const adapted = node as EnrichmentNode & { _el: Element; _$: cheerio.CheerioAPI };
     if (!adapted._el || !adapted._$) return null;
@@ -424,34 +450,80 @@ function pythonStr(v: unknown): string {
   return String(v);
 }
 
+/**
+ * Kwargs binding for built-in enrichment functions: maps a config
+ * `args:` dict to positional parameters, mirroring each Python
+ * function's signature defaults (Python gets these free via **kwargs
+ * binding; TS dispatch is manual, so every built-in needs an entry
+ * here — see "Adding external enrichment providers" in AGENTS.md).
+ * extract(node, attribute=None, pattern=None, ignore_unchanged=False),
+ * type/variants(node, attribute="data-wikidata-entity", lang="en"),
+ * gnd_type/gnd_variants(node, attribute="data-gnd-entity", lang="de"),
+ * generate_css_selector(node).
+ */
+const BUILTIN_KWARGS_BINDING: Record<
+  string,
+  (keyword: Record<string, unknown>) => unknown[]
+> = {
+  extract: (keyword) => [
+    keyword.attribute ?? null,
+    keyword.pattern ?? null,
+    keyword.ignore_unchanged ?? false,
+  ],
+  type: (keyword) => [keyword.attribute ?? "data-wikidata-entity", keyword.lang ?? "en"],
+  variants: (keyword) => [keyword.attribute ?? "data-wikidata-entity", keyword.lang ?? "en"],
+  gnd_type: (keyword) => [keyword.attribute ?? "data-gnd-entity", keyword.lang ?? "de"],
+  gnd_variants: (keyword) => [keyword.attribute ?? "data-gnd-entity", keyword.lang ?? "de"],
+  generate_css_selector: () => [],
+};
+
+/** A config `function:` reference: built-in/plugin name or inline function. */
+type FunctionRef = string | EnrichmentFunction;
+
+/**
+ * Resolve a selector definition's `function:` value to a FunctionRef.
+ * JS/TS configs may supply the function itself; anything else is
+ * coerced to a name (preserving the historical not-defined error path
+ * for YAML/JSON scalars).
+ */
+function functionRefOf(valueDef: Record<string, unknown>): FunctionRef {
+  const raw: unknown = valueDef.function;
+  if (typeof raw === "function") return raw as EnrichmentFunction;
+  return String(raw);
+}
+
+/** Display name for enrichment-call error logs (string refs unchanged). */
+function functionDisplayName(ref: FunctionRef): string {
+  return typeof ref === "string" ? ref : ref.name || "anonymous";
+}
+
 async function callFunction(
-  name: string,
+  ref: FunctionRef,
   node: EnrichmentNode,
   positional: unknown[],
   keyword: Record<string, unknown> | null,
+  customFunctions?: Record<string, EnrichmentFunction>,
 ): Promise<string | null | undefined> {
-  const fn = enrichmentFunctions[name];
+  // Custom/plugin functions (inline or from the per-index `functions:`
+  // registry, which shadows built-ins): dict args are passed as a
+  // single options object, array args spread positionally.
+  if (typeof ref === "function") {
+    return keyword !== null ? ref(node, keyword) : ref(node, ...positional);
+  }
+  const custom = customFunctions?.[ref];
+  if (custom !== undefined) {
+    return keyword !== null ? custom(node, keyword) : custom(node, ...positional);
+  }
+  const fn = enrichmentFunctions[ref];
   if (!fn) {
-    throw new Error(`name '${name}' is not defined`);
+    throw new Error(`name '${ref}' is not defined`);
   }
   if (keyword !== null) {
     // Python **kwargs dispatch: pass known params by name, in the
-    // function's declared parameter order, mirroring Python's binding.
-    // extract(node, attribute, pattern, ignore_unchanged),
-    // type/variants(node, attribute, lang).
-    if (name === "extract") {
-      return fn(
-        node,
-        (keyword.attribute) ?? null,
-        (keyword.pattern) ?? null,
-        (keyword.ignore_unchanged) ?? false,
-      );
-    }
-    return fn(
-      node,
-      (keyword.attribute) ?? "data-wikidata-entity",
-      (keyword.lang) ?? "en",
-    );
+    // function's declared parameter order, mirroring Python's binding
+    // (see BUILTIN_KWARGS_BINDING).
+    const bind = BUILTIN_KWARGS_BINDING[ref];
+    return bind !== undefined ? fn(node, ...bind(keyword)) : fn(node, ...positional);
   }
   return fn(node, ...positional);
 }
@@ -502,22 +574,22 @@ export async function preprocessHtml(
         if ("function" in valueDef) {
           let functionResult: string | null | undefined;
           try {
-            const fnName = String(valueDef.function);
+            const fnRef = functionRefOf(valueDef);
             if ("args" in valueDef) {
               const expanded = expandArgs(valueDef.args, ctx);
               if (isPlainObject(expanded)) {
-                functionResult = await callFunction(fnName, adaptNode($, el), [], expanded);
+                functionResult = await callFunction(fnRef, adaptNode($, el), [], expanded, options.functions);
               } else if (Array.isArray(expanded)) {
-                functionResult = await callFunction(fnName, adaptNode($, el), expanded, null);
+                functionResult = await callFunction(fnRef, adaptNode($, el), expanded, null, options.functions);
               } else {
-                functionResult = await callFunction(fnName, adaptNode($, el), [expanded], null);
+                functionResult = await callFunction(fnRef, adaptNode($, el), [expanded], null, options.functions);
               }
             } else {
-              functionResult = await callFunction(fnName, adaptNode($, el), [], null);
+              functionResult = await callFunction(fnRef, adaptNode($, el), [], null, options.functions);
             }
           } catch (e) {
             log.error(
-              `Error calling enrichment function '${String(valueDef.function)}' for field '${field}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+              `Error calling enrichment function '${functionDisplayName(functionRefOf(valueDef))}' for field '${field}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
             );
             functionResult = null;
           }
@@ -556,17 +628,17 @@ export async function preprocessHtml(
         if ("function" in valueDef) {
           let attrVal: string | null | undefined;
           try {
-            const fnName = String(valueDef.function);
+            const fnRef = functionRefOf(valueDef);
             if ("args" in valueDef && isPlainObject(valueDef.args)) {
-              attrVal = await callFunction(fnName, adaptNode($, el), [], valueDef.args);
+              attrVal = await callFunction(fnRef, adaptNode($, el), [], valueDef.args, options.functions);
             } else if ("args" in valueDef && Array.isArray(valueDef.args)) {
-              attrVal = await callFunction(fnName, adaptNode($, el), valueDef.args as unknown[], null);
+              attrVal = await callFunction(fnRef, adaptNode($, el), valueDef.args as unknown[], null, options.functions);
             } else {
-              attrVal = await callFunction(fnName, adaptNode($, el), [], null);
+              attrVal = await callFunction(fnRef, adaptNode($, el), [], null, options.functions);
             }
           } catch (e) {
             log.error(
-              `Error calling enrichment function '${String(valueDef.function)}' for attribute '${attr}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+              `Error calling enrichment function '${functionDisplayName(functionRefOf(valueDef))}' for attribute '${attr}' on element '${el.tagName.toLowerCase()}': ${String(e)}`,
             );
             return;
           }
@@ -595,22 +667,22 @@ export async function preprocessHtml(
         if ("function" in valueDef) {
           let result: string | null | undefined;
           try {
-            const fnName = String(valueDef.function);
+            const fnRef = functionRefOf(valueDef);
             if ("args" in valueDef) {
               const expanded = expandArgs(valueDef.args, ctx);
               if (isPlainObject(expanded)) {
-                result = await callFunction(fnName, adaptNode($, el), [], expanded);
+                result = await callFunction(fnRef, adaptNode($, el), [], expanded, options.functions);
               } else if (Array.isArray(expanded)) {
-                result = await callFunction(fnName, adaptNode($, el), expanded, null);
+                result = await callFunction(fnRef, adaptNode($, el), expanded, null, options.functions);
               } else {
-                result = await callFunction(fnName, adaptNode($, el), [expanded], null);
+                result = await callFunction(fnRef, adaptNode($, el), [expanded], null, options.functions);
               }
             } else {
-              result = await callFunction(fnName, adaptNode($, el), [], null);
+              result = await callFunction(fnRef, adaptNode($, el), [], null, options.functions);
             }
           } catch (e) {
             log.error(
-              `Error calling enrichment function '${String(valueDef.function)}' for title on element '${el.tagName.toLowerCase()}': ${String(e)}`,
+              `Error calling enrichment function '${functionDisplayName(functionRefOf(valueDef))}' for title on element '${el.tagName.toLowerCase()}': ${String(e)}`,
             );
             return;
           }

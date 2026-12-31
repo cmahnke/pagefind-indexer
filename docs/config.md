@@ -255,7 +255,7 @@ Each per-index config object may carry a **`transformPage(doc, ctx)`** function.
 
 * **`doc`** is a small, parser-independent document API (`PageDocument`/`PageElement` in `pagefind-indexer` types — you do **not** need cheerio/jQuery to use it):
   * Document: `find(selector)`, `findOne(selector)`, `html()` (serialize the whole document).
-  * Element: `name`, `text`, `html` (getters); `setHtml()`, `setText()` (escaped), `appendHtml()`; `attr()`/`setAttr()`/`removeAttr()`/`hasAttr()`; `hasClass()`/`addClass()`/`removeClass()`; `remove()`; scoped `find()`/`findOne()` (descendants only).
+  * Element: `name`, `text`, `html` (getters); `setHtml()`, `setText()` (escaped), `appendHtml()`; `attr()`/`setAttr()`/`removeAttr()`/`hasAttr()`; `getAttr()` (EnrichmentNode semantics: `class` split into tokens — elements also satisfy the enrichment-function node type, see plugins below); `generateCssSelector()`; `hasClass()`/`addClass()`/`removeClass()`; `remove()`; scoped `find()`/`findOne()` (descendants only).
   * Handles are live views: mutations are visible to later `find()`/`html()` calls. An invalid CSS selector throws, handled like any other per-file error (the file is skipped, the build continues).
 * **`ctx`** is `{ filepath, relativePath, lang, indexName }` for the page being processed.
 
@@ -283,6 +283,53 @@ export default {
 ```
 
 A load-time error in the JS/TS module (syntax error, exception in a factory, missing file) aborts the run before anything is built, with the same `not found` / `Error parsing configuration file …` messages as YAML/JSON load failures; structural errors (e.g. duplicate index names) fail exactly as they do for YAML/JSON.
+
+### Custom enrichment functions (plugins)
+
+JS/TS configs can plug their own functions into the declarative `index:` selector definitions (Format C, see below), reusing the same node argument the built-ins receive. Three equivalent ways, per index:
+
+1. **Per-index registry** — a `functions:` map on the index config, referenced by name:
+2. **Inline function value** — `function: <fn>` directly in a selector definition:
+3. **Direct imports in `transformPage`** — `PageElement` satisfies the enrichment-node type, so imported built-ins (`extract`, `typeFn`, `variants`, `gndType`, `gndVariants` from `"pagefind-indexer"`) can be called on elements obtained from `doc`. (Mutating the exported `enrichmentFunctions` object from a config is *not* a supported registration mechanism — use the per-index registry.)
+
+```ts
+import { variants } from "pagefind-indexer";
+
+export default {
+  // … files/content/index as usual …
+  functions: {
+    // receives (node, argsObject) for dict args — `{lang}` already expanded
+    slugify(node, args) {
+      const suffix = typeof args === "string" ? args : (args?.suffix ?? "");
+      return node.text.toLowerCase() + suffix;
+    },
+  },
+  index: {
+    body: [".content-container"],
+    meta: {
+      headline: [{ "h1.post-title": { function: "slugify", args: { suffix: "!" } } }],
+      // inline form, with array args spread positionally: slugify(node, "#")
+      tag: [{ ".tags a": { function: (node, fragment) => node.text + fragment, args: ["#"] } }],
+    },
+  },
+  async transformPage(doc) {
+    const el = doc.findOne("a[data-wikidata-entity]");
+    if (el) el.setAttr("data-pagefind-meta-variants", await variants(el));
+  },
+};
+```
+
+Calling convention:
+
+| `args:` shape | Custom/inline fn receives |
+| :--- | :--- |
+| dict | `(node, argsObject)` — one options object |
+| list | `(node, ...items)` — spread positionally |
+| absent | `(node)` |
+
+Built-ins called **by name** keep their historical positional binding (`extract`/`type`/`variants`/`gnd_type`/`gnd_variants` with their documented defaults, identical in YAML/JSON and JS/TS). To reuse a built-in under the options-object convention, wrap it: `slug: (node, args) => extract(node, args.attribute, args.pattern)`. A registry entry may shadow a built-in of the same name *for that index only*; other indexes keep the built-in. `{lang}` expansion applies to dict/list args in `meta`/`filter`/`sort`/`title` definitions; `weight`/`ignore`/`index-attrs` definitions do not expand `{lang}` (pre-existing behaviour — pass literals there, or compute in `transformPage`). A plugin returning `null`/`undefined` skips that field (as built-ins do); throwing logs an error for that field/element and the build continues with the remaining elements. Registry validation: `functions:` must be a mapping of functions — anything else is a config error at resolve time.
+
+For a step-by-step guide — signatures, return semantics per section, async/external-data plugins, testing and troubleshooting — see [Writing Enrichment Plugins](./plugins.md) and the runnable [`examples/plugins.config.ts`](../examples/plugins.config.ts) / [`examples/plugins.config.mjs`](../examples/plugins.config.mjs) pair.
 
 ---
 
@@ -321,7 +368,7 @@ variants:
 
 ## Built-in Enrichment Functions
 
-You can call these Python functions within your Selector Definitions (Format C) to dynamically enrich your index.
+You can call these enrichment functions within your Selector Definitions (Format C) to dynamically enrich your index. They are available by name in YAML/JSON and JS/TS configs alike; JS/TS configs can additionally plug in custom functions — see [Custom enrichment functions (plugins)](#custom-enrichment-functions-plugins) above.
 
 ### `extract`
 Extracts text or an attribute and optionally applies a regex replacement.
@@ -348,6 +395,31 @@ Queries Wikidata to find the broad "base type" category of an entity (e.g., "Hum
 Queries Wikidata to get alternative labels (aliases/synonyms) for an entity QID. This drastically improves search recall.
 *   **`attribute`**: (Optional) HTML attribute containing the QID. Defaults to `data-wikidata-entity`.
 *   **`lang`**: (Optional) Language code for the labels. Defaults to `en`.
+
+### `gnd_type` (GND)
+Queries the GND (Gemeinsame Normdatei) via lobid.org to find the broad
+"base type" category of an entity (e.g. "Person", "Place", "Organization"),
+mirroring `type` for Wikidata entities.
+*   **`attribute`**: (Optional) HTML attribute containing the GND identifier. Defaults to `data-gnd-entity`. Accepts bare ids (`1149180323`), `GND <id>` / `gnd:<id>` forms, and `d-nb.info` / `lobid.org` URLs (with or without `.json`).
+*   **`lang`**: (Optional) Accepted for symmetry with `type`; GND names are not language-negotiated, so it is currently unused. Defaults to `de`.
+
+### `gnd_variants` (GND)
+Queries the GND via lobid.org to get alternative labels (variant names) for an entity, mirroring `variants` for Wikidata entities. This drastically improves search recall.
+*   **`attribute`**: (Optional) HTML attribute containing the GND identifier. Defaults to `data-gnd-entity` (same accepted forms as `gnd_type`).
+*   **`lang`**: (Optional) Accepted for symmetry with `variants`; currently unused. Defaults to `de`.
+
+GND lookups are rate-limited (1 request/second, cached per id for the run); failures return an empty string like the Wikidata functions. Annotate elements in your HTML accordingly, e.g. `<a data-gnd-entity="1149180323">Darlingerode</a>`, and reference them in your config:
+
+```yaml
+filter:
+  type:
+    - "a[data-gnd-entity]":
+        function: gnd_type
+meta:
+  variants:
+    - "a[data-gnd-entity]":
+        function: gnd_variants
+```
 
 ### `generate_css_selector`
 Generates a unique, highly specific CSS selector string for the matched DOM node. Useful if you want to map search results back to specific UI components.

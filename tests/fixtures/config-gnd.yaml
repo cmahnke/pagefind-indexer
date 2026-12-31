@@ -1,0 +1,15 @@
+files:
+  source: tests/fixtures/gnd-site
+  output: tests/fixtures/out-gnd
+  include:
+    - '**/*.html'
+index:
+  body:
+    - .content-container
+  filter:
+    type:
+      - "a[data-gnd-entity]":
+          function: gnd_type
+    variants:
+      - "a[data-gnd-entity]":
+          function: gnd_variants

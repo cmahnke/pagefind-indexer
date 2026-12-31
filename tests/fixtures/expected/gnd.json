@@ -1,0 +1,32 @@
+{
+  "elements": [
+    {
+      "tag": "div",
+      "id": null,
+      "class": "content-container",
+      "attrs": {
+        "data-pagefind-body": ""
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "class": null,
+      "attrs": {
+        "data-pagefind-filter": "type[data-pagefind-filter-type], variants[data-pagefind-filter-variants]",
+        "data-pagefind-filter-type": "Place",
+        "data-pagefind-filter-variants": "Darlingerode (Harz);Darlingerode, Ilsenburg"
+      }
+    },
+    {
+      "tag": "a",
+      "id": null,
+      "class": null,
+      "attrs": {
+        "data-pagefind-filter": "type[data-pagefind-filter-type], variants[data-pagefind-filter-variants]",
+        "data-pagefind-filter-type": "Place",
+        "data-pagefind-filter-variants": "Wernigerode (Harz)"
+      }
+    }
+  ]
+}

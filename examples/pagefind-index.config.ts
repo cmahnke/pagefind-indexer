@@ -16,6 +16,13 @@ const config: IndexerConfig = {
   content: {
     ignore: ['<meta http-equiv="refresh" content="0; url='],
   },
+  // Custom enrichment plugin, referenced by name in index.meta below.
+  // Dict `args` would arrive here as a single options object.
+  functions: {
+    shout(node) {
+      return node.text.toUpperCase();
+    },
+  },
   index: {
     body: [".content-container"],
     ignore: ["header.header", { "footer.footer": "all" }, { script: "all" }],
@@ -23,6 +30,7 @@ const config: IndexerConfig = {
     meta: {
       author: 'meta[name="author"]',
       date: [{ ".date time": "[datetime]" }],
+      headline: [{ "h1.post-title": { function: "shout" } }],
     },
   },
   // Runs per page after the built-in index: preprocessing, before the
