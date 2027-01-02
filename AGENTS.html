@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>AGENTS</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">AGENTS</h1>
+</header>
+<h1 id="agents.html-pagefind-indexer">AGENTS.html —
+pagefind-indexer</h1>
+<h2 id="headline-rule-dual-implementation-parity">Headline rule:
+dual-implementation parity</h2>
+<p>This repository contains <strong>two interchangeable implementations
+of the same indexer</strong>, and they must stay behaviourally
+identical:</p>
+<ul>
+<li><strong>Python</strong> (<code>indexer/</code>, packaged via
+<code>pyproject.toml</code>) — the original.</li>
+<li><strong>TypeScript</strong> (<code>ts/src/</code>, packaged via the
+root <code>package.json</code>) — a mirror implementation for Node ≥
+22.</li>
+</ul>
+<p><strong>Every behavioural change must be applied to both
+implementations in the same change.</strong> Never merge a behaviour
+change that exists in only one implementation. If a change genuinely
+cannot be mirrored, say so explicitly in the commit/PR description and
+add the exception to “Allowed divergences” below — do not silently
+diverge.</p>
+<p>Do not “fix” a quirk on one side only: the Python implementation is
+intentionally dynamic, and some of its quirks are pinned by the shared
+parity tests (see the header comment in <code>ts/src/types.ts</code>).
+Equivalence is behavioural (identical config handling, output trees,
+stdout/stderr, exit codes), not line-by-line transliteration: internal
+library differences (e.g. BeautifulSoup/soupsieve vs
+cheerio/htmlparser2, see <code>ts/src/preprocessor.ts</code>) may differ
+on malformed HTML.</p>
+<h2 id="file-mapping-python-typescript">File mapping (Python ↔︎
+TypeScript)</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Python (<code>indexer/pagefind_indexer.py</code> unless noted)</th>
+<th>TypeScript</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main</code>, <code>run</code>, <code>_is_path_inside</code>,
+<code>index</code>, <code>resolve_index</code>,
+<code>_require_mapping</code>, <code>_path_value</code>,
+<code>select_indexes</code></td>
+<td><code>ts/src/cli.ts</code> (<code>main</code>,
+<code>parseArgs</code>, <code>resolveIndex</code>,
+<code>selectIndexes</code>, <code>indexPages</code>,
+<code>isPathInside</code>)</td>
+</tr>
+<tr>
+<td><code>load_all_configs</code>, <code>load_config</code>,
+<code>_flatten_config_docs</code>, <code>normalize_indexes</code>,
+<code>normalize_pagefind_config</code>, <code>ConfigError</code></td>
+<td><code>ts/src/config.ts</code> (+ TS-only
+<code>loadAllConfigsAsync</code>/<code>loadConfigAsync</code> jiti
+loader for JS/TS module configs — see divergences)</td>
+</tr>
+<tr>
+<td><code>preprocess_html_file</code>, <code>extract</code>,
+<code>generate_css_selector</code>, <code>sed_style_replace</code>,
+<code>get_redirect_url</code>, <code>Page</code>, enrichment
+functions</td>
+<td><code>ts/src/preprocessor.ts</code></td>
+</tr>
+<tr>
+<td><code>create_file_list</code> and path matching</td>
+<td><code>ts/src/files.ts</code></td>
+</tr>
+<tr>
+<td>Config shapes (dynamic dicts from YAML/JSON)</td>
+<td><code>ts/src/types.ts</code> (<code>unknown</code> at the
+boundaries, narrowed on use)</td>
+</tr>
+<tr>
+<td><code>indexer/wikidata.py</code> (<code>set_rate_limit</code>,
+<code>get_labels</code>, <code>get_base_type</code>, <code>type</code>,
+<code>variants</code>)</td>
+<td><code>ts/src/wikidata.ts</code></td>
+</tr>
+<tr>
+<td><code>indexer/gnd.py</code> (<code>set_rate_limit</code>,
+<code>normalize_gnd_id</code>, <code>get_labels</code>,
+<code>get_base_type</code>, <code>type</code>, <code>variants</code>),
+registered in <code>pagefind_indexer.py</code> globals as
+<code>gnd_type</code>/<code>gnd_variants</code> via direct import
+(single implementation, unlike the duplicated inline Wikidata
+copies)</td>
+<td><code>ts/src/gnd.ts</code> (<code>gndType</code>,
+<code>gndVariants</code>, …), registered in
+<code>enrichmentFunctions</code>
+(<code>ts/src/preprocessor.ts</code>)</td>
+</tr>
+<tr>
+<td><code>indexer/segmenter.py</code> (<code>load_index_mapping</code>,
+<code>default_mapping</code>, <code>detect_format</code>,
+<code>parse_document</code>, <code>records_sidecar</code>,
+<code>line_records</code>, <code>para_records</code>,
+<code>render_html</code>, <code>segment_sources</code>), wired into
+<code>run()</code> via the optional <code>sources:</code> config
+section</td>
+<td><code>ts/src/segmenter.ts</code> (mirrors; fast-xml-parser trees +
+cheerio for hOCR)</td>
+</tr>
+<tr>
+<td><code>indexer/facets.py</code> (<code>normalize_value</code>,
+<code>regex_dates</code>, <code>extract_facets</code>, enrichment
+<code>normalize</code>/<code>german_date</code>), plus the opt-in
+<code>facets.json</code> sidecar (<code>_collect_facet_counts</code>,
+<code>_write_facets_sidecar</code> in
+<code>pagefind_indexer.py</code>)</td>
+<td><code>ts/src/facets.ts</code> (+
+<code>collectFacetCounts</code>/<code>writeFacetsSidecar</code> in
+<code>ts/src/cli.ts</code>)</td>
+</tr>
+<tr>
+<td>External <code>pagefind.service</code> / <code>pagefind.index</code>
+(Python package, <code>--service</code> IPC protocol)</td>
+<td><code>ts/src/service.ts</code> (<code>PagefindService</code>,
+<code>PagefindIndex</code>)</td>
+</tr>
+<tr>
+<td>Console-script entry point</td>
+<td><code>ts/src/cli-bin.ts</code> (shim)</td>
+</tr>
+<tr>
+<td>Executable lookup
+(<code>pagefind</code>/<code>pagefind_extended</code> on
+<code>PATH</code>)</td>
+<td><code>ts/src/log.ts</code> (<code>getExecutable</code>) —
+platform-only, see divergences</td>
+</tr>
+</tbody>
+</table>
+<p>Public TS surface is re-exported from <code>ts/src/index.ts</code>;
+keep Python-level names and TS export names in sync when adding/removing
+API.</p>
+<h2 id="shared-contract">Shared contract</h2>
+<ul>
+<li>Both consume the same YAML/JSON config
+(<code>examples/pagefind-index.yaml</code>; see
+<code>docs/config.html</code> and <code>docs/cli.html</code>) and drive
+the same <strong>Pagefind 1.6.0</strong> binary over its
+<code>--service</code> IPC protocol (base64-framed JSON). Sole
+exception: the TypeScript implementation additionally accepts JS/TS
+module configs with a <code>transformPage</code> hook (see “Allowed
+divergences”); Python intentionally rejects those extensions.</li>
+<li>Shared test oracle: fixtures under <code>tests/fixtures/</code> with
+expected preprocessing results in <code>tests/fixtures/expected/</code>
+and goldens in <code>tests/fixtures/golden/</code>, <strong>generated by
+the Python implementation</strong>
+(<code>tests/fixtures/golden/capture_goldens.py</code>). Regenerate
+fixtures from Python when behaviour changes; never hand-edit expected
+output to make one side pass.</li>
+<li>User-facing changes update the shared docs
+(<code>docs/config.html</code>, <code>docs/cli.html</code>,
+<code>README.html</code>) — they describe both implementations.</li>
+<li>Version bumps change <strong>both</strong>
+<code>pyproject.toml</code> and <code>package.json</code>.</li>
+</ul>
+<h2 id="per-change-checklist">Per-change checklist</h2>
+<ol type="1">
+<li>Mirror the logic in the other implementation (use the mapping
+table).</li>
+<li>Update shared fixtures/oracle via the Python implementation if
+outputs change; add parity cases to <strong>both</strong> suites
+(<code>tests/test_*.py</code> and <code>ts/test/*.test.mjs</code>)
+asserting against the same oracle.</li>
+<li>Update <code>docs/</code> if the change is user-facing.</li>
+<li>Run both suites plus typecheck/lint (below) — all must pass.</li>
+</ol>
+<p>Commands:</p>
+<pre><code>python3 -m pytest tests -q     # Python unit + parity tests
+npm test                       # TS build + unit/parity tests (+ e2e vs Python when a pagefind binary is available)
+npm run typecheck              # tsc --noEmit for ts/src and ts/test (checkJs)
+npm run lint                   # ESLint (typed rules on ts/src)
+node dist/cli-bin.js --help    # smoke check</code></pre>
+<p>CI (<code>.github/workflows/test-parity.yml</code>) runs the Python
+tests, the TS typecheck/lint/test steps, and the e2e parity test against
+a real binary.</p>
+<h2 id="typescript-rules">TypeScript rules</h2>
+<ul>
+<li><code>strict</code> plus the extra flags in
+<code>tsconfig.json</code> are on — do not weaken them to make a change
+pass; fix the code instead.</li>
+<li><strong>No <code>any</code></strong>: no explicit <code>any</code>,
+<code>as any</code>, <code>&lt;any&gt;</code>, or
+<code>@ts-ignore</code>/<code>@ts-nocheck</code>.
+<code>@ts-expect-error</code> only with an adjacent comment explaining
+why. Library values that are <code>any</code> by type
+(<code>JSON.parse</code>, <code>js-yaml</code>,
+<code>fetch().json()</code>) must be assigned to <code>unknown</code>
+first and narrowed with runtime checks.</li>
+<li>Tests under <code>ts/test/</code> are <code>.mjs</code> checked via
+<code>checkJs</code> (<code>tsconfig.test.json</code>); annotate helpers
+with JSDoc types instead of leaving implicit <code>any</code>
+parameters.</li>
+<li>Python code stays untyped/dynamic by design; <code>unknown</code> at
+TS boundaries mirrors Python dicts. Do not add type annotations to one
+side only as a behavioural signal.</li>
+</ul>
+<h2 id="toolchain-pins-do-not-just-upgrade">Toolchain pins (do not “just
+upgrade”)</h2>
+<ul>
+<li><strong>TypeScript is locked to <code>~6.0.3</code></strong>
+(<code>&gt;=6.0.3 &lt;6.1.0</code>): <code>typescript-eslint</code>
+peers cap TypeScript at <code>&lt;6.1.0</code> (TS 7 is the native
+port). Dependabot ignores <code>typescript &gt;=6.1.0</code>
+(<code>.github/dependabot.yml</code>). Revisit only when
+<code>typescript-eslint</code> widens its peer range.</li>
+<li>Audit dependencies with <strong><code>ncu</code> read-only</strong>
+(<code>ncu</code>, <code>ncu --target minor</code>) and apply updates
+selectively per package. <strong>Never run bare
+<code>ncu -u</code></strong> — its latest target proposes TS 7 and
+<code>@types/node</code> 26, both deferred: <code>@types/node</code>
+stays on <code>^24</code> while <code>engines</code>/CI run Node
+22.</li>
+<li>A dependency <strong>major</strong> that can affect parsing or
+runtime behaviour (e.g. <code>js-yaml</code>) requires the full parity
+suites on both implementations to pass before merging.</li>
+</ul>
+<h2 id="adding-external-enrichment-providers-integration-pattern">Adding
+external enrichment providers (integration pattern)</h2>
+<p>New external-data enrichment functions (the Wikidata/GND providers
+are the templates: <code>indexer/wikidata.py</code> ↔︎
+<code>ts/src/wikidata.ts</code>, <code>indexer/gnd.py</code> ↔︎
+<code>ts/src/gnd.ts</code>) must be integrated symmetrically in one
+change:</p>
+<ol type="1">
+<li><strong>Provider module pair</strong> (one file per implementation):
+endpoint + headers (identical descriptive User-Agent), module-level
+cache, FIFO rate limiter with
+<code>set_rate_limit</code>/<code>get_rate_limit</code> + cache-clear
+test hook, id normalization,
+<code>get_labels</code>/<code>get_base_type</code> helpers, and the
+callable enrichment functions
+<code>(node, attribute=&lt;default&gt;, lang=&lt;default&gt;)</code>
+returning <code>str</code>/<code>""</code> on failure (never throw out
+of the call — callers log and skip the field).</li>
+<li><strong>Register both sides</strong>: Python globals via direct
+import in <code>indexer/pagefind_indexer.py</code>
+(<code>gnd_type</code>/<code>gnd_variants</code> pattern; single
+implementation, no duplicated inline copies); TS entry in
+<code>enrichmentFunctions</code> (<code>ts/src/preprocessor.ts</code>)
+wrapping the exported functions with their defaults.</li>
+<li><strong>Kwargs binding spec</strong>: add an entry to
+<code>BUILTIN_KWARGS_BINDING</code> in
+<code>ts/src/preprocessor.ts</code> mirroring the Python signature
+defaults exactly. TS dispatch is manual — a provider must never inherit
+another provider’s defaults (this bit GND once: wikidata defaults leaked
+into <code>gnd_type</code>). Positional/default-arg behaviour must match
+Python’s <code>**kwargs</code> binding.</li>
+<li><strong>Exports + wiring</strong>: re-export functions, cache, and
+rate-limit accessors from <code>ts/src/index.ts</code>; call the
+provider’s rate-limit setter with <code>--limit</code> in both entry
+points (<code>ts/src/cli.ts</code> <code>main()</code>, Python
+<code>run()</code>).</li>
+<li><strong>Parity oracle</strong>: shared fixture site + config under
+<code>tests/fixtures/</code> with expected output generated by the
+Python implementation; stub HTTP in both suites (no network); include a
+kwargs-with-omitted-args case so binding defaults are exercised.</li>
+<li><strong>Docs</strong>: built-in-function entry in
+<code>docs/config.html</code> and a file-mapping row above, in the same
+change.</li>
+</ol>
+<p>TS-only extensions (config-module plugins,
+<code>transformPage</code>) follow the divergence route instead: adapter
+interfaces only (<code>EnrichmentNode</code>/<code>PageElement</code> —
+never expose parser internals like <code>_el</code>/<code>_$</code> to
+user code), per-index registration (never global registry mutation), a
+divergence entry above, and a fence test.</p>
+<h2 id="allowed-divergences-single-sided-by-design">Allowed divergences
+(single-sided by design)</h2>
+<ul>
+<li>JS/TS module configs and the per-page <code>transformPage</code>
+hook (<code>PageDocument</code>/<code>PageElement</code> API in
+<code>ts/src/types.ts</code>, adapter in
+<code>ts/src/preprocessor.ts</code>, async loader in
+<code>ts/src/config.ts</code>, extraction in
+<code>resolveIndex</code>/<code>ts/src/cli.ts</code>): TypeScript
+implementation only. Python intentionally rejects
+<code>.js</code>/<code>.ts</code> config extensions (fenced by
+<code>tests/test_pagefind_indexer.py::test_load_config_js_ts_extensions_rejected</code>);
+YAML/JSON behaviour remains identical in both, and the sync
+<code>loadAllConfigs</code>/<code>loadConfig</code> keep their
+Python-mirroring contract. The same applies to custom enrichment
+functions in JS/TS configs — the per-index <code>functions:</code>
+registry, inline <code>function:</code> values, and direct calls of
+imported built-ins on <code>PageElement</code> — which sit alongside
+(never replace) the name-based built-ins both implementations share
+(fenced by the plugin tests in
+<code>ts/test/js-config.test.mjs</code>).</li>
+<li>Platform/build glue: executable lookup (<code>ts/src/log.ts</code>),
+<code>cli-bin.ts</code> shim, PyPI vs npm packaging
+(<code>pyproject.toml</code> vs <code>package.json</code>).</li>
+<li>Internal implementation idioms with identical behaviour:
+BeautifulSoup vs cheerio node handling, Python <code>requests</code>
+rate limiting (<code>indexer/wikidata.py</code>) vs the TS promise queue
+(<code>ts/src/wikidata.ts</code>).</li>
+</ul>
+<p>Anything not listed here must land on both sides.</p>
+</body>
+</html>

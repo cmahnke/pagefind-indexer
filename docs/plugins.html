@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>plugins</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">plugins</h1>
+</header>
+<h1 id="writing-enrichment-plugins-for-jsts-configs">Writing Enrichment
+Plugins for JS/TS Configs</h1>
+<blockquote>
+<p><strong>TypeScript implementation only.</strong> Custom enrichment
+plugins require a JavaScript/TypeScript config file
+(<code>.js</code>/<code>.mjs</code>/<code>.cjs</code>/<code>.ts</code>/<code>.mts</code>/<code>.cts</code>)
+passed with <code>-c/--config</code> to the Node/TypeScript indexer. The
+Python implementation intentionally rejects those extensions — YAML/JSON
+configs in both implementations can only call the <a
+href="./config.html#built-in-enrichment-functions">built-in enrichment
+functions</a> by name. See <a
+href="./config.html#javascripttypescript-configuration-typescript-implementation-only">JavaScript/TypeScript
+Configuration</a> for module shapes and the <code>transformPage</code>
+hook reference.</p>
+</blockquote>
+<blockquote>
+<p><strong>Security:</strong> a JS/TS config is executed as code. Only
+load configs (and helper modules they import) you trust.</p>
+</blockquote>
+<p>Runnable companion files: <a
+href="../examples/plugins.config.ts"><code>examples/plugins.config.ts</code></a>
+and <a
+href="../examples/plugins.config.mjs"><code>examples/plugins.config.mjs</code></a>
+— everything below mirrors them.</p>
+<hr />
+<h2 id="how-enrichment-calls-work">1. How enrichment calls work</h2>
+<p>For every element matching a selector definition in the
+<code>index:</code> section, the indexer:</p>
+<ol type="1">
+<li>wraps the element in a read-only <strong>node</strong>
+(<code>text</code>, <code>name</code>, <code>hasAttr()</code>,
+<code>getAttr()</code> — see §4),</li>
+<li>calls the configured function with that node (and your
+<code>args:</code>),</li>
+<li>uses the returned string as a <code>data-pagefind-*</code> attribute
+value (meta/filter/sort/title/weight/… depending on the section).</li>
+</ol>
+<p>Your plugin only ever <em>computes a string</em> (or
+<code>null</code>). To mutate the DOM itself (remove nodes, rewrite
+markup, skip whole pages), use <a
+href="./config.html#the-transformpage-hook"><code>transformPage</code></a>
+instead — declarative plugins cannot mutate.</p>
+<h3 id="the-three-ways-to-plug-in-a-function">The three ways to plug in
+a function</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Mechanism</th>
+<th style="text-align: left;">Use it for</th>
+<th style="text-align: left;">Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>functions: { name: fn }</code>
+registry</td>
+<td style="text-align: left;">Reusable named plugins, shadowing a
+built-in</td>
+<td style="text-align: left;">per-index entry</td>
+</tr>
+<tr>
+<td style="text-align: left;">Inline <code>function: fn</code></td>
+<td style="text-align: left;">One-off values next to their selector</td>
+<td style="text-align: left;">that selector definition only</td>
+</tr>
+<tr>
+<td style="text-align: left;">Direct import in
+<code>transformPage</code></td>
+<td style="text-align: left;">Whole-page logic, imported built-ins
+(<code>extract</code>, <code>variants</code>, …) on
+<code>PageElement</code>s</td>
+<td style="text-align: left;">per-index entry
+(<code>transformPage</code> itself)</td>
+</tr>
+</tbody>
+</table>
+<p>You can mix all three in one config, and built-ins by name keep
+working alongside them.</p>
+<hr />
+<h2 id="hello-plugin">2. Hello, plugin</h2>
+<p>Tiny site (<code>site/index.html</code>):</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode html"><code class="sourceCode html"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;!DOCTYPE</span> html<span class="dt">&gt;&lt;</span><span class="kw">html</span><span class="ot"> lang</span><span class="op">=</span><span class="st">&quot;en&quot;</span><span class="dt">&gt;&lt;</span><span class="kw">body</span><span class="dt">&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> class</span><span class="op">=</span><span class="st">&quot;content-container&quot;</span><span class="dt">&gt;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">h1</span><span class="ot"> class</span><span class="op">=</span><span class="st">&quot;post-title&quot;</span><span class="dt">&gt;</span>Hello World<span class="dt">&lt;/</span><span class="kw">h1</span><span class="dt">&gt;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">p</span><span class="dt">&gt;</span>Body text.<span class="dt">&lt;/</span><span class="kw">p</span><span class="dt">&gt;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">div</span><span class="dt">&gt;&lt;/</span><span class="kw">body</span><span class="dt">&gt;&lt;/</span><span class="kw">html</span><span class="dt">&gt;</span></span></code></pre></div>
+<p>Minimal <code>plugins.config.mjs</code>:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="im">default</span> {</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">files</span><span class="op">:</span> { <span class="dt">source</span><span class="op">:</span> <span class="st">&quot;site&quot;</span><span class="op">,</span> <span class="dt">include</span><span class="op">:</span> [<span class="st">&quot;**/*.html&quot;</span>] }<span class="op">,</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">content</span><span class="op">:</span> { <span class="dt">ignore</span><span class="op">:</span> [] }<span class="op">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">functions</span><span class="op">:</span> {</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">slugify</span>(node<span class="op">,</span> args) {</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>      <span class="kw">const</span> suffix <span class="op">=</span> <span class="kw">typeof</span> args <span class="op">===</span> <span class="st">&quot;string&quot;</span> <span class="op">?</span> args <span class="op">:</span> (args<span class="op">?.</span><span class="at">suffix</span> <span class="op">??</span> <span class="st">&quot;&quot;</span>)<span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>      <span class="cf">return</span> node<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">toLowerCase</span>() <span class="op">+</span> suffix<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    }<span class="op">,</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">index</span><span class="op">:</span> {</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="dt">body</span><span class="op">:</span> [<span class="st">&quot;.content-container&quot;</span>]<span class="op">,</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">meta</span><span class="op">:</span> {</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>      <span class="dt">headline</span><span class="op">:</span> [{ <span class="st">&quot;h1.post-title&quot;</span><span class="op">:</span> { <span class="kw">function</span><span class="op">:</span> <span class="st">&quot;slugify&quot;</span><span class="op">,</span> <span class="dt">args</span><span class="op">:</span> { <span class="dt">suffix</span><span class="op">:</span> <span class="st">&quot;!&quot;</span> } } }]<span class="op">,</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    }<span class="op">,</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span></code></pre></div>
+<p>Run it (plus a Pagefind binary on <code>PATH</code>, see the
+README):</p>
+<pre><code>pagefind-indexer -c plugins.config.mjs</code></pre>
+<p>For element <code>h1.post-title</code> the indexer calls
+<code>slugify(node, { suffix: "!" })</code> and stores the result as
+<code>data-pagefind-meta-headline="hello world!"</code>, referenced from
+the element’s <code>data-pagefind-meta</code> attribute. That is the
+whole contract — everything else is ergonomics.</p>
+<hr />
+<h2 id="registering-plugins">3. Registering plugins</h2>
+<h3 id="per-index-registry-functions">3.1 Per-index registry
+(<code>functions:</code>)</h3>
+<div class="sourceCode" id="cb4"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>functions<span class="op">:</span> {</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">slugify</span>(node<span class="op">,</span> args) { <span class="co">/* … */</span> }<span class="op">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>}<span class="op">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>index<span class="op">:</span> {</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">meta</span><span class="op">:</span> {</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">headline</span><span class="op">:</span> [{ <span class="st">&quot;h1.post-title&quot;</span><span class="op">:</span> { <span class="kw">function</span><span class="op">:</span> <span class="st">&quot;slugify&quot;</span><span class="op">,</span> <span class="dt">args</span><span class="op">:</span> { <span class="dt">suffix</span><span class="op">:</span> <span class="st">&quot;!&quot;</span> } } }]<span class="op">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>}<span class="op">,</span></span></code></pre></div>
+<ul>
+<li>The registry lives on the index entry, next to
+<code>files:</code>/<code>content:</code>/<code>index:</code>. With
+multiple indexes, each entry has its <strong>own</strong> registry (no
+inheritance — share code by importing a helper module and spreading it
+into each entry, see §7).</li>
+<li>A registry entry <strong>shadows a built-in of the same name for
+that index only</strong>
+(<code>functions: { extract: (…) =&gt; … }</code> replaces
+<code>extract</code> there, nowhere else).</li>
+<li>Validation at resolve time: <code>functions:</code> must be a
+mapping of functions, otherwise the run aborts with a
+<code>ConfigError</code>
+(<code>'functions.&lt;name&gt;' must be a function …</code>).
+<code>functions: null</code> means absent.</li>
+</ul>
+<h3 id="inline-function-values">3.2 Inline function values</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>index<span class="op">:</span> {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">meta</span><span class="op">:</span> {</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">loud</span><span class="op">:</span> [{ <span class="st">&quot;h1.post-title&quot;</span><span class="op">:</span> { <span class="kw">function</span><span class="op">:</span> (node) <span class="kw">=&gt;</span> node<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">toUpperCase</span>() } }]<span class="op">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p>Best for one-offs that are clearest right at the selector. Same
+calling convention as the registry (§5).</p>
+<h3 id="direct-imports-in-transformpage">3.3 Direct imports in
+<code>transformPage</code></h3>
+<p><code>PageElement</code> handles (from <code>doc.find…</code> inside
+<code>transformPage</code>) satisfy the enrichment-node type, so
+exported built-ins accept them directly:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { extract<span class="op">,</span> variants } <span class="im">from</span> <span class="st">&quot;pagefind-indexer&quot;</span><span class="op">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="im">default</span> {</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="co">// …</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">async</span> <span class="fu">transformPage</span>(doc) {</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> el <span class="op">=</span> doc<span class="op">.</span><span class="fu">findOne</span>(<span class="st">&quot;a[data-wikidata-entity]&quot;</span>)<span class="op">;</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (el) {</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>      <span class="kw">const</span> section <span class="op">=</span> <span class="fu">extract</span>(el<span class="op">,</span> <span class="st">&quot;class&quot;</span><span class="op">,</span> <span class="st">&quot;s/.*section-(.[^ ]*).*/$1/g&quot;</span>)<span class="op">;</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>      el<span class="op">.</span><span class="fu">setAttr</span>(<span class="st">&quot;data-section&quot;</span><span class="op">,</span> section)<span class="op">;</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>      el<span class="op">.</span><span class="fu">setAttr</span>(<span class="st">&quot;data-pagefind-meta-variants&quot;</span><span class="op">,</span> <span class="cf">await</span> <span class="fu">variants</span>(el))<span class="op">;</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>      el<span class="op">.</span><span class="fu">setAttr</span>(<span class="st">&quot;data-pagefind-meta-selector&quot;</span><span class="op">,</span> el<span class="op">.</span><span class="fu">generateCssSelector</span>() <span class="op">??</span> <span class="st">&quot;&quot;</span>)<span class="op">;</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span></code></pre></div>
+<p>Notes:</p>
+<ul>
+<li>The <code>pagefind-indexer</code> package must be installed where
+the config runs (normally: the same installation as the CLI
+itself).</li>
+<li>Direct imports are the right tool for whole-page logic. For a single
+computed field, declarative registration (§3.1/§3.2) is less code.</li>
+<li>The exported standalone <code>generateCssSelector($, element)</code>
+is an advanced low-level API (needs a cheerio instance); in
+<code>transformPage</code> always use
+<code>el.generateCssSelector()</code>.</li>
+<li>Do <strong>not</strong> register plugins by mutating the exported
+<code>enrichmentFunctions</code> object from your config. It is a
+process-global registry (all indexes, implicit) and only works if your
+import shares the CLI’s module instance. The per-index
+<code>functions:</code> registry is the supported mechanism.</li>
+</ul>
+<hr />
+<h2 id="the-plugin-signature">4. The plugin signature</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>(node<span class="op">,</span> <span class="op">...</span>args) <span class="kw">=&gt;</span> string <span class="op">|</span> <span class="kw">null</span> <span class="op">|</span> <span class="kw">undefined</span> <span class="op">|</span> <span class="bu">Promise</span><span class="op">&lt;</span>string <span class="op">|</span> <span class="kw">null</span> <span class="op">|</span> <span class="kw">undefined</span><span class="op">&gt;</span></span></code></pre></div>
+<p><code>node</code> is a read-only view of the matched element:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Member</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>node.text</code></td>
+<td style="text-align: left;">text content incl. descendants
+(BeautifulSoup <code>node.text</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>node.name</code></td>
+<td style="text-align: left;">lower-cased tag name,
+e.g. <code>"h1"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>node.hasAttr(name)</code></td>
+<td style="text-align: left;">attribute present?</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>node.getAttr(name)</code></td>
+<td style="text-align: left;">attribute value; <code>class</code> is
+<strong>split into tokens</strong> (<code>string[]</code>), other
+attributes are strings, missing → <code>undefined</code></td>
+</tr>
+</tbody>
+</table>
+<p>Return-value semantics depend on where the definition sits:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Context</th>
+<th
+style="text-align: left;"><code>null</code>/<code>undefined</code></th>
+<th style="text-align: left;"><code>""</code> (empty string)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td
+style="text-align: left;"><code>meta</code>/<code>sort</code>/<code>default-meta</code></td>
+<td style="text-align: left;">field skipped entirely</td>
+<td style="text-align: left;">empty field attribute is set
+(<code>data-pagefind-meta-&lt;field&gt;=""</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>filter</code></td>
+<td style="text-align: left;">field skipped</td>
+<td style="text-align: left;">field skipped</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>title</code></td>
+<td style="text-align: left;">existing <code>data-pagefind-title</code>
+kept</td>
+<td style="text-align: left;">existing kept</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>weight</code>/<code>ignore</code>/<code>index-attrs</code></td>
+<td style="text-align: left;">attribute set to <code>""</code></td>
+<td style="text-align: left;">attribute set to <code>""</code></td>
+</tr>
+</tbody>
+</table>
+<p>Non-string results are coerced with <code>String(...)</code> when
+written. Throwing (or rejecting) logs
+<code>Error calling enrichment function '&lt;name&gt;' …</code> for that
+element/field and continues with <code>null</code> semantics above — one
+bad element never aborts the build. For <em>expected</em> failures
+(missing attribute, HTTP 404) prefer returning
+<code>""</code>/<code>null</code> quietly (see §6).</p>
+<p>In <code>transformPage</code>, <code>PageElement</code> additionally
+offers mutators (<code>setAttr</code>, <code>remove</code>,
+<code>setText</code>, … — full list in the <a
+href="./config.html#the-transformpage-hook">Configuration Guide</a>).
+Its <code>attr(name)</code> returns the <strong>raw</strong> attribute
+value (no class splitting) — <code>getAttr()</code> keeps the enrichment
+semantics above.</p>
+<hr />
+<h2 id="arguments-args-and-built-ins">5. Arguments (<code>args:</code>)
+and built-ins</h2>
+<p>Custom and inline functions receive <code>args:</code> like this:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;"><code>args:</code> shape</th>
+<th style="text-align: left;">Plugin receives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">dict</td>
+<td style="text-align: left;"><code>(node, argsObject)</code> — a single
+options object</td>
+</tr>
+<tr>
+<td style="text-align: left;">list</td>
+<td style="text-align: left;"><code>(node, ...items)</code> — spread
+positionally</td>
+</tr>
+<tr>
+<td style="text-align: left;">scalar string</td>
+<td style="text-align: left;"><code>(node, "…")</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">absent</td>
+<td style="text-align: left;"><code>(node)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Two quirks worth knowing:</p>
+<ul>
+<li><p><strong>String expansion:</strong> in
+<code>meta</code>/<code>filter</code>/<code>sort</code>/<code>title</code>
+definitions, dict and list <code>args</code> values must be
+<strong>strings</strong> — <code>{lang}</code> placeholders are expanded
+first, and non-string values fail the call (logged, field skipped). In
+<code>weight</code>/<code>ignore</code>/<code>index-attrs</code>
+definitions no expansion happens and any JSON values pass through. So
+<code>{lang}</code> only works in the first group; compute
+language-dependent values in <code>transformPage</code> for the
+second.</p></li>
+<li><p><strong>Built-ins by name are bound positionally</strong>
+(mirroring their Python signatures), <em>not</em> with the
+options-object convention:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Built-in</th>
+<th style="text-align: left;">Positional parameters (defaults)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>extract</code></td>
+<td style="text-align: left;"><code>attribute=null</code>,
+<code>pattern=null</code>, <code>ignore_unchanged=false</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>type</code>,
+<code>variants</code></td>
+<td
+style="text-align: left;"><code>attribute="data-wikidata-entity"</code>,
+<code>lang="en"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>gnd_type</code>,
+<code>gnd_variants</code></td>
+<td style="text-align: left;"><code>attribute="data-gnd-entity"</code>,
+<code>lang="de"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>generate_css_selector</code></td>
+<td style="text-align: left;">—</td>
+</tr>
+</tbody>
+</table>
+<p>To reuse a built-in from a custom function, wrap it:</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode js"><code class="sourceCode javascript"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { extract } <span class="im">from</span> <span class="st">&quot;pagefind-indexer&quot;</span><span class="op">;</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>functions<span class="op">:</span> {</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sectionOf</span>(node<span class="op">,</span> args) {</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="fu">extract</span>(node<span class="op">,</span> args<span class="op">?.</span><span class="at">attribute</span> <span class="op">??</span> <span class="kw">null</span><span class="op">,</span> args<span class="op">?.</span><span class="at">pattern</span> <span class="op">??</span> <span class="kw">null</span>)<span class="op">;</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  }<span class="op">,</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div></li>
+</ul>
+<hr />
+<h2 id="async-and-external-data-plugins">6. Async and external-data
+plugins</h2>
+<p>Plugins may be <code>async</code>; the indexer awaits each call
+(elements are processed sequentially, so calls don’t overlap). For
+external APIs keep your own per-run cache in module scope — the config
+module is loaded once per CLI run:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode js"><code class="sourceCode javascript"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> cache <span class="op">=</span> <span class="kw">new</span> <span class="bu">Map</span>()<span class="op">;</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kw">async</span> <span class="kw">function</span> <span class="fu">lookupLabel</span>(node) {</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> id <span class="op">=</span> node<span class="op">.</span><span class="fu">getAttr</span>(<span class="st">&quot;data-my-id&quot;</span>)<span class="op">;</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="op">!</span>id <span class="op">||</span> <span class="bu">Array</span><span class="op">.</span><span class="fu">isArray</span>(id)) <span class="cf">return</span> <span class="st">&quot;&quot;</span><span class="op">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (cache<span class="op">.</span><span class="fu">has</span>(id)) <span class="cf">return</span> cache<span class="op">.</span><span class="fu">get</span>(id)<span class="op">;</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  <span class="cf">try</span> {</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> res <span class="op">=</span> <span class="cf">await</span> <span class="fu">fetch</span>(<span class="vs">`https://example.org/labels/</span><span class="sc">${</span><span class="pp">encodeURIComponent</span>(id)<span class="sc">}</span><span class="vs">`</span>)<span class="op">;</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="op">!</span>res<span class="op">.</span><span class="at">ok</span>) <span class="cf">return</span> <span class="st">&quot;&quot;</span><span class="op">;</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">const</span> label <span class="op">=</span> (<span class="cf">await</span> res<span class="op">.</span><span class="fu">json</span>())<span class="op">?.</span><span class="at">label</span> <span class="op">??</span> <span class="st">&quot;&quot;</span><span class="op">;</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>    cache<span class="op">.</span><span class="fu">set</span>(id<span class="op">,</span> label)<span class="op">;</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> label<span class="op">;</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">catch</span> {</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">&quot;&quot;</span><span class="op">;</span> <span class="co">// expected failures: empty result, not a thrown error</span></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="im">default</span> {</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>  <span class="dt">functions</span><span class="op">:</span> { <span class="dt">label</span><span class="op">:</span> lookupLabel }<span class="op">,</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>  <span class="co">// …</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span></code></pre></div>
+<p>Mind the API’s rate limits: preprocessing is sequential, but a page
+with many matching elements still issues one request per uncached
+id.</p>
+<hr />
+<h2 id="reuse-across-indexes">7. Reuse across indexes</h2>
+<p>Extract shared plugins into a helper module and import it — relative
+imports resolve relative to the config file:</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">// shared.ts</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="im">type</span> { EnrichmentFunction } <span class="im">from</span> <span class="st">&quot;pagefind-indexer&quot;</span><span class="op">;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="kw">const</span> slugify<span class="op">:</span> EnrichmentFunction <span class="op">=</span> (node<span class="op">,</span> args) <span class="kw">=&gt;</span> {</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> suffix <span class="op">=</span> <span class="kw">typeof</span> args <span class="op">===</span> <span class="st">&quot;string&quot;</span> <span class="op">?</span> args <span class="op">:</span> (args <span class="im">as</span> { suffix<span class="op">?:</span> <span class="dt">string</span> } <span class="op">|</span> <span class="dt">undefined</span>)<span class="op">?.</span><span class="at">suffix</span> <span class="op">??</span> <span class="st">&quot;&quot;</span><span class="op">;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> node<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">toLowerCase</span>() <span class="op">+</span> suffix<span class="op">;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co">// pagefind-index.config.ts</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { slugify } <span class="im">from</span> <span class="st">&quot;./shared.ts&quot;</span><span class="op">;</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="im">default</span> [</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">&quot;en&quot;</span><span class="op">,</span> <span class="co">/* … */</span> functions<span class="op">:</span> { slugify } }<span class="op">,</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  { name<span class="op">:</span> <span class="st">&quot;de&quot;</span><span class="op">,</span> <span class="co">/* … */</span> functions<span class="op">:</span> { slugify } }<span class="op">,</span></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>]<span class="op">;</span></span></code></pre></div>
+<p>Because all indexes build in one process, module-level state in
+helpers (caches) is shared across indexes of a run — usually desired,
+occasionally surprising if you shadow a built-in in only one index
+(§3.1).</p>
+<h3 id="typescript-typing">TypeScript typing</h3>
+<p>With an <code>IndexerConfig</code> annotation, registry entries are
+contextually typed as
+<code>EnrichmentFunction = (node, ...args: unknown[]) =&gt; …</code>.
+Narrow <code>args</code> explicitly:</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode ts"><code class="sourceCode typescript"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> <span class="im">type</span> { EnrichmentFunction<span class="op">,</span> IndexerConfig } <span class="im">from</span> <span class="st">&quot;pagefind-indexer&quot;</span><span class="op">;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> slugify<span class="op">:</span> EnrichmentFunction <span class="op">=</span> (node<span class="op">,</span> args) <span class="kw">=&gt;</span> {</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>  <span class="kw">const</span> a <span class="op">=</span> args <span class="im">as</span> { suffix<span class="op">?:</span> <span class="dt">string</span> } <span class="op">|</span> <span class="dt">undefined</span><span class="op">;</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> node<span class="op">.</span><span class="at">text</span><span class="op">.</span><span class="fu">toLowerCase</span>() <span class="op">+</span> (a<span class="op">?.</span><span class="at">suffix</span> <span class="op">??</span> <span class="st">&quot;&quot;</span>)<span class="op">;</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>}<span class="op">;</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> config<span class="op">:</span> IndexerConfig <span class="op">=</span> { <span class="co">/* … */</span> functions<span class="op">:</span> { slugify } }<span class="op">;</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a><span class="im">export</span> <span class="im">default</span> config<span class="op">;</span></span></code></pre></div>
+<p>In plain <code>.mjs</code> configs the same ideas work with JSDoc:
+<code>/** @type {import("pagefind-indexer").EnrichmentFunction} */</code>.</p>
+<hr />
+<h2 id="testing-and-debugging">8. Testing and debugging</h2>
+<p><strong>Quick CLI check</strong> on a tiny site (above), with debug
+logging:</p>
+<pre><code>pagefind-indexer -c plugins.config.mjs -d</code></pre>
+<p>Plugin errors surface as
+<code>Error calling enrichment function '&lt;name&gt;' for field '&lt;field&gt;' on element '&lt;tag&gt;': …</code>
+and the field is skipped — the build still succeeds, so always eyeball
+the log on a small fixture first. Temporary <code>console.log</code>
+inside a plugin works too (output goes to stdout).</p>
+<p><strong>Programmatic check</strong> — print the preprocessed HTML and
+grep the <code>data-pagefind-*</code> attributes before involving the
+Pagefind binary:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode js"><code class="sourceCode javascript"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co">// check.mjs</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { loadAllConfigsAsync<span class="op">,</span> resolveIndex<span class="op">,</span> preprocessHtmlFile } <span class="im">from</span> <span class="st">&quot;pagefind-indexer&quot;</span><span class="op">;</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> [entry] <span class="op">=</span> <span class="cf">await</span> <span class="fu">loadAllConfigsAsync</span>(<span class="st">&quot;./plugins.config.mjs&quot;</span>)<span class="op">;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> resolved <span class="op">=</span> <span class="fu">resolveIndex</span>(entry)<span class="op">;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> html <span class="op">=</span> <span class="cf">await</span> <span class="fu">preprocessHtmlFile</span>(<span class="st">&quot;site/index.html&quot;</span><span class="op">,</span> resolved<span class="op">.</span><span class="at">indexConfig</span><span class="op">,</span> {</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">functions</span><span class="op">:</span> resolved<span class="op">.</span><span class="at">functions</span><span class="op">,</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">transformPage</span><span class="op">:</span> resolved<span class="op">.</span><span class="at">transformPage</span><span class="op">,</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">relativePath</span><span class="op">:</span> <span class="st">&quot;index.html&quot;</span><span class="op">,</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">indexName</span><span class="op">:</span> entry<span class="op">.</span><span class="at">name</span> <span class="op">??</span> <span class="st">&quot;index-1&quot;</span><span class="op">,</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="bu">console</span><span class="op">.</span><span class="fu">log</span>(html)<span class="op">;</span> <span class="co">// null means transformPage skipped this page</span></span></code></pre></div>
+<p><strong>Unit-test a plugin function directly</strong> with a fake
+node:</p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode js"><code class="sourceCode javascript"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> { test } <span class="im">from</span> <span class="st">&quot;node:test&quot;</span><span class="op">;</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> assert <span class="im">from</span> <span class="st">&quot;node:assert/strict&quot;</span><span class="op">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> config <span class="op">=</span> (<span class="cf">await</span> <span class="im">import</span>(<span class="st">&quot;./plugins.config.mjs&quot;</span>))<span class="op">.</span><span class="at">default</span><span class="op">;</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> slugify <span class="op">=</span> config<span class="op">.</span><span class="at">functions</span><span class="op">.</span><span class="at">slugify</span><span class="op">;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="kw">const</span> node <span class="op">=</span> { <span class="dt">text</span><span class="op">:</span> <span class="st">&quot;Hello&quot;</span><span class="op">,</span> <span class="dt">name</span><span class="op">:</span> <span class="st">&quot;h1&quot;</span><span class="op">,</span> <span class="dt">hasAttr</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="kw">false</span><span class="op">,</span> <span class="dt">getAttr</span><span class="op">:</span> () <span class="kw">=&gt;</span> <span class="kw">undefined</span> }<span class="op">;</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="fu">test</span>(<span class="st">&quot;slugify&quot;</span><span class="op">,</span> () <span class="kw">=&gt;</span> {</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>  assert<span class="op">.</span><span class="fu">equal</span>(<span class="fu">slugify</span>(node<span class="op">,</span> { <span class="dt">suffix</span><span class="op">:</span> <span class="st">&quot;!&quot;</span> })<span class="op">,</span> <span class="st">&quot;hello!&quot;</span>)<span class="op">;</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>})<span class="op">;</span></span></code></pre></div>
+<hr />
+<h2 id="troubleshooting">9. Troubleshooting</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Symptom</th>
+<th style="text-align: left;">Likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td
+style="text-align: left;"><code>name '&lt;x&gt;' is not defined</code>
+in the log</td>
+<td style="text-align: left;"><code>function: "&lt;x&gt;"</code> matches
+neither a built-in nor this index’s <code>functions:</code> registry
+(typos; registry is per-index — check you registered it on <em>this</em>
+entry). Mutating the exported <code>enrichmentFunctions</code> is
+unsupported (§3.3).</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>'functions.&lt;x&gt;' must be a function</code></td>
+<td style="text-align: left;">Registry value isn’t a function (e.g. a
+string from YAML-style copy-paste). JS/TS configs only.</td>
+</tr>
+<tr>
+<td
+style="text-align: left;"><code>'functions:' section must be a mapping</code></td>
+<td style="text-align: left;"><code>functions:</code> is a
+list/string/etc. Use an object map.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Plugin receives a string/array where you
+expected an options object</td>
+<td style="text-align: left;">Convention follows the <code>args:</code>
+shape (§5 table). Check with <code>typeof args</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Built-in wrapper returns
+garbage/empty</td>
+<td style="text-align: left;">Built-ins called <em>by name</em> are
+bound positionally; a wrapper must forward positionally
+(<code>extract(node, args.attribute, args.pattern)</code>), not pass the
+object through (§5).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>{lang}</code> appears literally in
+output</td>
+<td style="text-align: left;"><code>{lang}</code> only expands in
+meta/filter/sort/title definitions with string args; it is literal in
+weight/ignore/index-attrs (§5).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Call logged as failed with
+<code>'…' object has no attribute 'format'</code></td>
+<td style="text-align: left;">Non-string value in dict/list
+<code>args</code> of a meta/filter/sort/title definition — expansion
+requires strings (§5).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Plugin never runs</td>
+<td style="text-align: left;">Selector doesn’t match, definition shape
+isn’t Format C (<code>{ selector: { function: …, args: … } }</code>), or
+a preceding <code>data-pagefind-&lt;attr&gt;-&lt;field&gt;</code>
+attribute already exists on the element (meta/filter skip duplicates
+with a warning).</td>
+</tr>
+<tr>
+<td style="text-align: left;">Direct import in
+<code>transformPage</code> returns wrong type/undefined</td>
+<td style="text-align: left;">You called <code>el.attr("class")</code>
+(raw string) where enrichment semantics
+(<code>el.getAttr("class")</code> → tokens) were expected, or vice versa
+(§4).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>await</code> missing → empty
+values</td>
+<td style="text-align: left;">Imported built-ins (<code>variants</code>,
+<code>typeFn</code>, …) and async plugins return promises;
+<code>await</code> them in <code>transformPage</code>. Declarative calls
+are awaited for you.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Config rejected outright</td>
+<td style="text-align: left;">You’re running the Python implementation,
+or the file extension isn’t recognized. JS/TS configs are
+TypeScript-implementation only.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Shadowed built-in surprises sibling
+index</td>
+<td style="text-align: left;">Registry shadowing is per-index by design;
+verify the <em>other</em> entry has its own <code>functions:</code> (or
+none) — §7.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="before-you-run-for-real">10. Before you run for real</h2>
+<ol type="1">
+<li>Load the config once through the tiny-site check (§8) and read the
+log.</li>
+<li>Confirm every <code>function: "&lt;name&gt;"</code> resolves
+(builtin or this index’s registry) and every dict-<code>args</code>
+value in meta/filter/sort/title is a string.</li>
+<li>Keep external-call plugins cached and failure-quiet (<code>""</code>
+on error).</li>
+<li>Remember: YAML/JSON copies of the same config keep working with
+built-ins by name — plugins need the JS/TS file with the TypeScript
+implementation.</li>
+</ol>
+</body>
+</html>
