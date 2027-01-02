@@ -251,9 +251,16 @@ facets:
   and line hits contained in a kept cross-line paragraph hit).
 * **Facet extraction** (from the mapping's `entities:` tags plus German
   regex dates, ISO-normalized with a derived `year` filter) populates the
-  filter spans. Values may be folded onto canonical labels via the
-  optional `facets.entities` YAML table (aliases + curated
-  GND/Wikidata authority links, which then appear in the sidecar).
+  filter spans. When the optional `facets.entities` YAML table is
+  configured, values are folded onto canonical labels *at extraction,
+  before indexing*: segmented-source facet values are canonicalized per
+  line before the `data-pagefind-filter` spans are rendered, and
+  function-derived `filter` values are canonicalized during HTML
+  preprocessing before the `data-pagefind-filter-*` attributes are
+  written. Pagefind filters and `facets.json` counts therefore see the
+  same canonical labels; the table also supplies the curated
+  GND/Wikidata authority links that appear in the sidecar. Without a
+  table, values pass through unchanged.
 * **`records: true`** also writes canonical records sidecars
   (`<output>/records/<stem>.json`: canvas, lines with `paraId`, words with
   bboxes and source provenance) for downstream consumers.

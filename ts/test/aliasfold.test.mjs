@@ -19,6 +19,10 @@ const TEI_ENTITY = `<?xml version="1.0"?>
 </TEI>
 `;
 
+/**
+ * @param {string} dir
+ * @returns {string}
+ */
 function setupEntities(dir) {
   const p = join(dir, "entities.yaml");
   writeFileSync(p,
