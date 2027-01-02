@@ -195,12 +195,15 @@ export async function indexPages(
 export interface ResolvedIndex {
   sourceDir: string;
   outputDir: string;
-  include: string[];
+  /** HTML include globs; null for sources-only indexes (no HTML scan). */
+  include: string[] | null;
   exclude: string[] | null;
   ignore: string | string[] | null;
   urlHandling: string;
   pagefindConfig: PagefindIndexConfig;
   indexConfig: Record<string, unknown>;
+  /** False for sources-only indexes (all HTML sections absent). */
+  htmlSource?: boolean | undefined;
   /** JS/TS-config transform hook (TS implementation only), if configured. */
   transformPage?: TransformPageFunction | undefined;
   /** Per-index custom enrichment functions (TS implementation only). */
@@ -253,7 +256,6 @@ export function normalizeSources(value: unknown): NormalizedSource[] {
     out.push({
       dir,
       mapping: pathValue(e["mapping"], "sources.mapping") ?? null,
-      pageOrderFrom: pathValue(e["pageOrderFrom"], "sources.pageOrderFrom") ?? null,
       records: e["records"] === true,
       exclude: [...excludeRaw],
     });
@@ -276,6 +278,12 @@ export function normalizeFacetsConfig(value: unknown): FacetsConfig | null {
  * files.source/files.output > default (<source>/pagefind). applyCli=false
  * ignores CLI values (all but first selected index). Throws ConfigError
  * (or Error("'content'") mirror) on missing required sections.
+ *
+ * Sources-only indexes (no files:/content:/index: sections at all)
+ * resolve from their sources: entries alone: sourceDir is the first
+ * entry's dir (log/playground-warning anchor only) and the output
+ * directory is required explicitly (-o). The relaxation is
+ * all-or-nothing: any HTML section present keeps the historical path.
  */
 export function resolveIndex(
   config: IndexerConfig,
@@ -284,6 +292,70 @@ export function resolveIndex(
   applyCli = true,
 ): ResolvedIndex {
   if (!config || !("files" in config) || config.files === undefined) {
+    const cfgRec = (config ?? {}) as Record<string, unknown>;
+    if (config && !("content" in cfgRec) && !("index" in cfgRec)) {
+      const sources = normalizeSources(cfgRec["sources"]);
+      if (!sources.length) {
+        throw new ConfigError(
+          "No file section in config! (a sources-only index requires a non-empty 'sources:' section)",
+        );
+      }
+      let outputDir: string;
+      if (applyCli && cliOutput !== undefined) {
+        outputDir = pathValue(cliOutput, "output (-o/--output)")!;
+      } else {
+        throw new ConfigError(
+          "sources-only index requires an explicit output directory " +
+          "(set -o/--output; there is no files.source to default from)",
+        );
+      }
+      let urlHandling = (config.url_handling) ?? "default";
+      if (urlHandling !== "default" && urlHandling !== "redirect") {
+        log.warning(`Unknown url_handling option '${urlHandling}', falling back to 'default'`);
+        urlHandling = "default";
+      }
+      // JS/TS-only hooks: validate even without an index: section.
+      const rawTransform = cfgRec["transformPage"];
+      let transformPage: TransformPageFunction | undefined;
+      if (rawTransform !== undefined && rawTransform !== null) {
+        if (typeof rawTransform !== "function") {
+          throw new ConfigError(
+            "'transformPage' must be a function (only supported in JS/TS configs; see docs/config.md)",
+          );
+        }
+        transformPage = rawTransform as TransformPageFunction;
+      }
+      const rawFunctions = cfgRec["functions"];
+      let functions: Record<string, EnrichmentFunction> | undefined;
+      if (rawFunctions !== undefined && rawFunctions !== null) {
+        const functionsMapping = requireMapping(rawFunctions, "functions");
+        const validated: Record<string, EnrichmentFunction> = {};
+        for (const [fnName, fnValue] of Object.entries(functionsMapping)) {
+          if (typeof fnValue !== "function") {
+            throw new ConfigError(
+              `'functions.${fnName}' must be a function (only supported in JS/TS configs; see docs/config.md)`,
+            );
+          }
+          validated[fnName] = fnValue as EnrichmentFunction;
+        }
+        functions = validated;
+      }
+      return {
+        sourceDir: sources[0]!.dir,
+        outputDir,
+        include: null,
+        exclude: null,
+        ignore: null,
+        urlHandling,
+        pagefindConfig: normalizePagefindConfig(cfgRec["pagefind"]),
+        indexConfig: {},
+        ...(transformPage !== undefined ? { transformPage } : {}),
+        ...(functions !== undefined ? { functions } : {}),
+        sources,
+        facetsConfig: normalizeFacetsConfig(cfgRec["facets"]),
+        htmlSource: false,
+      };
+    }
     throw new ConfigError("No file section in config!");
   }
   const filesCfg = requireMapping(config.files, "files") as IndexerConfig["files"] & Record<string, unknown>;
@@ -376,6 +448,7 @@ export function resolveIndex(
     ...(functions !== undefined ? { functions } : {}),
     sources: normalizeSources((config as Record<string, unknown>).sources),
     facetsConfig: normalizeFacetsConfig((config as Record<string, unknown>).facets),
+    htmlSource: true,
   };
 }
 
@@ -589,32 +662,33 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       log.info(`Using configuration from: '${args.config}'`);
       log.info(`[${name}] URL handling strategy: '${resolved.urlHandling}'`);
 
-      const fileList = createFileList(
-        resolved.sourceDir,
-        resolved.include,
-        resolved.exclude,
-        resolved.ignore,
-      );
-
       const { aliasMaps } = loadEntitiesTable(resolved.facetsConfig?.entities);
       const pages: Page[] = [];
-      for (const [relativePath, filepath] of Object.entries(fileList)) {
-        try {
-          const processed = await preprocessHtmlFile(filepath, resolved.indexConfig, {
-            transformPage: resolved.transformPage,
-            functions: resolved.functions,
-            relativePath,
-            indexName: name,
-            entitiesAliasMaps: Object.keys(aliasMaps).length ? aliasMaps : undefined,
-          });
-          if (processed === null) {
-            // transformPage returned null: page is excluded from the index.
-            log.info(`[${name}] Skipping ${relativePath} (transformPage returned null)`);
-          } else {
-            pages.push({ relativePath, filepath, contents: [processed] });
+      if (resolved.htmlSource ?? true) {
+        const fileList = createFileList(
+          resolved.sourceDir,
+          resolved.include ?? [...DEFAULT_INCLUDE],
+          resolved.exclude,
+          resolved.ignore,
+        );
+        for (const [relativePath, filepath] of Object.entries(fileList)) {
+          try {
+            const processed = await preprocessHtmlFile(filepath, resolved.indexConfig, {
+              transformPage: resolved.transformPage,
+              functions: resolved.functions,
+              relativePath,
+              indexName: name,
+              entitiesAliasMaps: Object.keys(aliasMaps).length ? aliasMaps : undefined,
+            });
+            if (processed === null) {
+              // transformPage returned null: page is excluded from the index.
+              log.info(`[${name}] Skipping ${relativePath} (transformPage returned null)`);
+            } else {
+              pages.push({ relativePath, filepath, contents: [processed] });
+            }
+          } catch (e) {
+            log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
           }
-        } catch (e) {
-          log.error(`Error preprocessing file ${filepath}: ${String(e)}`);
         }
       }
       for (const entry of resolved.sources ?? []) {

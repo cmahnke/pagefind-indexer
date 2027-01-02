@@ -24,6 +24,9 @@
 #   {geometryAttrs: {x: HPOS, y: VPOS, w: WIDTH, h: HEIGHT}}  ALTO-style box
 #   {facsLookup: true}  TEI word text via body <w facs="#id"> map
 #   "join-words"     line text assembled from its words
+#   canvas.stem      extraction spec deriving a canvas stem for
+#                    multi-canvas files (single-canvas files keep the
+#                    filename stem)
 
 schema:
   canvas: [id, width, height]
@@ -37,9 +40,10 @@ formats:
   tei:
     detect: {root: TEI}
     canvas:
-      xpath: "//*[local-name()='facsimile']/*[local-name()='surface'][1]"
+      xpath: "//*[local-name()='facsimile']/*[local-name()='surface']"
       width: "@lrx"
       height: "@lry"
+      stem: "graphic/@url|@xml:id"
     line:
       xpath: ".//*[local-name()='zone'][@type='line']"
       id: "@xml:id"
@@ -60,9 +64,10 @@ formats:
   page:
     detect: {root: PcGts}
     canvas:
-      xpath: "//*[local-name()='Page'][1]"
+      xpath: "//*[local-name()='Page']"
       width: "@imageWidth"
       height: "@imageHeight"
+      stem: "@imageFilename"
     line:
       xpath: ".//*[local-name()='TextLine']"
       id: "@id"
@@ -79,9 +84,10 @@ formats:
   alto:
     detect: {root: alto}
     canvas:
-      xpath: "//*[local-name()='Page'][1]"
+      xpath: "//*[local-name()='Page']"
       width: "@WIDTH"
       height: "@HEIGHT"
+      stem: "@ID"
     line:
       xpath: ".//*[local-name()='TextLine']"
       id: "@ID"
@@ -100,6 +106,7 @@ formats:
     canvas:
       css: ".ocr_page"
       bboxTitle: true
+      stem: "@id"
     line:
       css: ".ocr_line"
       id: "@id"
@@ -144,12 +151,3 @@ extraction:
   surnameFallback: {keys: [person], minLength: 4}
   archiveExclude: [gesamt]
 
-# Ordered stem derivation for the `page` meta (sources[].pageOrderFrom):
-# each binding selects the ordered page elements in the order document
-# and extracts the stem from the referenced page file name/id.
-pageOrder:
-  tei:      {xpath: "//*[local-name()='surface']", stem: "graphic/@url|@xml:id"}
-  page:     {xpath: "//*[local-name()='Page']",    stem: "@imageFilename"}
-  alto:     {xpath: "//*[local-name()='Page']",    stem: "@ID"}
-  hocr:     {css: ".ocr_page",                  stem: "@id"}
-  manifest: {json: "items[*].id"}

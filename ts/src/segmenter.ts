@@ -47,6 +47,8 @@ export interface SegLine {
 
 export interface ParsedDocument {
   stem: string;
+  /** Document identity (entry-relative path sans extension; filename stem fallback). */
+  doc?: string;
   format: string;
   img_w: number;
   img_h: number;
@@ -58,7 +60,6 @@ export interface ParsedDocument {
 export interface NormalizedSource {
   dir: string;
   mapping: string | null;
-  pageOrderFrom: string | null;
   records: boolean;
   exclude: string[];
 }
@@ -78,9 +79,10 @@ export function defaultMapping(): Record<string, unknown> {
       tei: {
         detect: { root: "TEI" },
         canvas: {
-          xpath: "//*[local-name()='facsimile']/*[local-name()='surface'][1]",
+          xpath: "//*[local-name()='facsimile']/*[local-name()='surface']",
           width: "@lrx",
           height: "@lry",
+          stem: "graphic/@url|@xml:id",
         },
         line: {
           xpath: ".//*[local-name()='zone'][@type='line']",
@@ -99,7 +101,7 @@ export function defaultMapping(): Record<string, unknown> {
       },
       page: {
         detect: { root: "PcGts" },
-        canvas: { xpath: "//*[local-name()='Page'][1]", width: "@imageWidth", height: "@imageHeight" },
+        canvas: { xpath: "//*[local-name()='Page']", width: "@imageWidth", height: "@imageHeight", stem: "@imageFilename" },
         line: {
           xpath: ".//*[local-name()='TextLine']",
           id: "@id",
@@ -116,7 +118,7 @@ export function defaultMapping(): Record<string, unknown> {
       },
       alto: {
         detect: { root: "alto" },
-        canvas: { xpath: "//*[local-name()='Page'][1]", width: "@WIDTH", height: "@HEIGHT" },
+        canvas: { xpath: "//*[local-name()='Page']", width: "@WIDTH", height: "@HEIGHT", stem: "@ID" },
         line: {
           xpath: ".//*[local-name()='TextLine']",
           id: "@ID",
@@ -133,7 +135,7 @@ export function defaultMapping(): Record<string, unknown> {
       },
       hocr: {
         detect: { class: "ocr_page" },
-        canvas: { css: ".ocr_page", bboxTitle: true },
+        canvas: { css: ".ocr_page", bboxTitle: true, stem: "@id" },
         line: { css: ".ocr_line", id: "@id", bboxTitle: true, text: "join-words" },
         word: { css: ".ocrx_word", id: "@id", bboxTitle: true, text: "self" },
         paragraph: { ancestorClass: "ocr_par" },
@@ -147,13 +149,6 @@ export function defaultMapping(): Record<string, unknown> {
       date: { key: "date", whenAttr: "when" },
     },
     stem: { stripPrefixRegex: "^\\d+_", stripSuffixes: [".alto"] },
-    pageOrder: {
-      tei: { xpath: "//*[local-name()='surface']", stem: "graphic/@url|@xml:id" },
-      page: { xpath: "//*[local-name()='Page']", stem: "@imageFilename" },
-      alto: { xpath: "//*[local-name()='Page']", stem: "@ID" },
-      hocr: { css: ".ocr_page", stem: "@id" },
-      manifest: { json: "items[*].id" },
-    },
   };
 }
 
@@ -489,13 +484,6 @@ export function detectFormat(filepath: string, mapping?: Record<string, unknown>
   }
 }
 
-function descendantsAll(el: SegNode): SegNode[] {
-  const out: SegNode[] = [];
-  const walk = (n: SegNode): void => { for (const c of n.children) { out.push(c); walk(c); } };
-  walk(el);
-  return out;
-}
-
 // ---------------------------------------------------------------- parsing
 
 type Spec = Record<string, unknown>;
@@ -504,7 +492,41 @@ function specOf(formatSpec: Spec, key: string): Spec {
   return ((formatSpec[key] ?? {}) as Spec);
 }
 
-export function parseDocument(filepath: string, mapping?: Record<string, unknown>): ParsedDocument {
+function normalizeCanvasStem(value: string, mapping: Record<string, unknown>): string {
+  let stem: string = value.trim().split(/[/\\]/).pop() ?? "";
+  const dot: number = stem.lastIndexOf(".");
+  if (dot > 0) stem = stem.slice(0, dot);
+  const patterns = ((mapping["stem"] ?? {}) as Record<string, unknown>);
+  const rx = patterns["stripPrefixRegex"];
+  if (typeof rx === "string" && rx) stem = stem.replace(new RegExp(rx), "");
+  for (const suffix of (patterns["stripSuffixes"] as string[] | undefined) ?? []) {
+    if (stem.endsWith(suffix)) stem = stem.slice(0, stem.length - suffix.length);
+  }
+  return stem;
+}
+
+function facsBodyRoot(doc: SegNode, canvasEl: SegNode, spec: Spec): SegNode {
+  const paraSpec = specOf(spec, "paragraph");
+  if (paraSpec["source"] !== "bodyWords") return doc;
+  const surfId = getAttr(canvasEl, "xml:id") ?? "";
+  if (!surfId) return doc;
+  const paraPath = (paraSpec["path"] as string[] | undefined) ?? [];
+  const paraTag = paraPath.length ? paraPath[paraPath.length - 1]! : "p";
+  for (const desc of descendantsOf(doc, paraTag)) {
+    let el: SegNode | null = desc;
+    while (el) {
+      const facs = (getAttr(el, "facs") ?? "").replace(/^#/, "");
+      if (facs === surfId) return el;
+      el = el.parent;
+    }
+  }
+  return doc;
+}
+
+/** Parse one source file into one canonical record per canvas element,
+ *  in document order. Single-canvas files keep the filename stem;
+ *  multi-canvas files require determinable, unique canvas stems. */
+export function parseDocuments(filepath: string, mapping?: Record<string, unknown>): ParsedDocument[] {
   const m = mapping ?? loadIndexMapping();
   let doc: SegNode;
   try {
@@ -518,166 +540,190 @@ export function parseDocument(filepath: string, mapping?: Record<string, unknown
     throw new Error(`${filepath}: unrecognised index source format`);
   }
   const spec = formats[fmt] as Spec;
-  const stem = stemOf(filepath, m);
-
-  const canvasEl = first(doc, specOf(spec, "canvas"));
-  if (!canvasEl) throw new Error(`${filepath}: canvas element not found for format ${fmt}`);
-  let imgW = 0, imgH = 0;
+  const fileStem = stemOf(filepath, m);
   const canvasSpec = specOf(spec, "canvas");
-  if (canvasSpec["bboxTitle"]) {
-    const cb = titleBbox(canvasEl);
-    if (cb) { imgW = cb[0] + cb[2]; imgH = cb[1] + cb[3]; }
-  } else {
-    imgW = Number(canvasEl.attrs[String(canvasSpec["width"]).replace(/^@/, "")] || 0);
-    imgH = Number(canvasEl.attrs[String(canvasSpec["height"]).replace(/^@/, "")] || 0);
-  }
-  const lineEls = select(doc, specOf(spec, "line"));
-  const wordElsOf = (lineEl: SegNode): SegNode[] => select(lineEl, specOf(spec, "word"));
+  const canvasEls = select(doc, canvasSpec);
+  if (!canvasEls.length) throw new Error(`${filepath}: canvas element not found for format ${fmt}`);
 
-  if (!(imgW > 0) || !(imgH > 0)) {
-    throw new Error(`${filepath}: invalid canvas size ${imgW}x${imgH}`);
-  }
-
-  const facsMap = new Map<string, string>();
-  const wordTextSpec = specOf(spec, "word")["text"];
-  if (wordTextSpec !== null && typeof wordTextSpec === "object" && (wordTextSpec as Spec)["facsLookup"]) {
-    const bw = specOf(spec, "bodyWord");
-    for (const w of select(doc, bw)) {
-      const facs = (getAttr(w, (typeof bw["facsAttr"] === "string" ? bw["facsAttr"] : "facs")) || "").replace(/^#/, "");
-      const text = textContent(w).trim();
-      if (facs && text) facsMap.set(facs, text);
+  const documents: ParsedDocument[] = [];
+  const seenStems = new Set<string>();
+  canvasEls.forEach((canvasEl, canvasIdx0) => {
+    const canvasIdx = canvasIdx0 + 1;
+    let imgW = 0, imgH = 0;
+    if (canvasSpec["bboxTitle"]) {
+      const cb = titleBbox(canvasEl);
+      if (cb) { imgW = cb[0] + cb[2]; imgH = cb[1] + cb[3]; }
+    } else {
+      imgW = Number(canvasEl.attrs[String(canvasSpec["width"]).replace(/^@/, "")] || 0);
+      imgH = Number(canvasEl.attrs[String(canvasSpec["height"]).replace(/^@/, "")] || 0);
     }
-  }
+    if (!(imgW > 0) || !(imgH > 0)) {
+      throw new Error(`${filepath}: invalid canvas size ${imgW}x${imgH}`);
+    }
 
-  const paraSpec = specOf(spec, "paragraph");
-  const facsPara = new Map<string, string>();
-  if (paraSpec["source"] === "bodyWords") {
-    const bw = specOf(spec, "bodyWord");
-    const paraPath = paraSpec["path"] as string[];
-    const paraTag = paraPath[paraPath.length - 1]!;
-    let paraCounter = 0;
-    for (const pEl of descendantsOf(doc, paraTag)) {
-      const facsList: string[] = [];
-      for (const desc of [pEl, ...allDescendants(pEl)]) {
-        if (desc.tag === "w") {
-          const f = (getAttr(desc, (typeof bw["facsAttr"] === "string" ? bw["facsAttr"] : "facs")) || "").replace(/^#/, "");
-          if (f) facsList.push(f);
-        }
+    let stem: string;
+    if (canvasEls.length === 1) {
+      stem = fileStem;
+    } else {
+      const stemSpec = canvasSpec["stem"];
+      const rawStem = typeof stemSpec === "string" ? extractText(canvasEl, stemSpec, new Map(), "") : "";
+      stem = rawStem ? normalizeCanvasStem(rawStem, m) : "";
+      if (!stem) throw new Error(`${filepath}: canvas ${canvasIdx} has no determinable stem (set canvas.stem in the mapping)`);
+    }
+    if (seenStems.has(stem)) throw new Error(`${filepath}: duplicate canvas stem ${JSON.stringify(stem)}`);
+    seenStems.add(stem);
+    const bodyRoot: SegNode = canvasEls.length === 1 ? doc : facsBodyRoot(doc, canvasEl, spec);
+
+    const lineEls = select(canvasEl, specOf(spec, "line"));
+    const wordElsOf = (lineEl: SegNode): SegNode[] => select(lineEl, specOf(spec, "word"));
+
+    const facsMap = new Map<string, string>();
+    const wordTextSpec = specOf(spec, "word")["text"];
+    if (wordTextSpec !== null && typeof wordTextSpec === "object" && (wordTextSpec as Spec)["facsLookup"]) {
+      const bw = specOf(spec, "bodyWord");
+      for (const w of select(doc, bw)) {
+        const facs = (getAttr(w, (typeof bw["facsAttr"] === "string" ? bw["facsAttr"] : "facs")) || "").replace(/^#/, "");
+        const text = textContent(w).trim();
+        if (facs && text) facsMap.set(facs, text);
       }
-      if (!facsList.length) continue;
-      paraCounter += 1;
-      const pid = getAttr(pEl, "xml:id") || `${stem}-para${String(paraCounter).padStart(3, "0")}`;
-      for (const f of facsList) facsPara.set(f, pid);
     }
-  }
-  const containerPara = new Map<SegNode, string>();
-  const ancestorTag = paraSpec["ancestor"] as string | undefined;
-  const ancestorClass = paraSpec["ancestorClass"] as string | undefined;
-  if (ancestorTag || ancestorClass) {
-    const containers = ancestorClass
-      ? cssSelectSimple(doc, `.${ancestorClass}`)
-      : descendantsOf(doc, ancestorTag!);
-    containers.forEach((cel, i) => {
-      const native = getAttr(cel, "xml:id") || cel.attrs["id"] || cel.attrs["ID"] || "";
-      containerPara.set(cel, native || `${stem}-para${String(i + 1).padStart(3, "0")}`);
-    });
-  }
 
-  const paraOf = (lineEl: SegNode, lineWords: SegWord[], lineIdx: number): string => {
+    const paraSpec = specOf(spec, "paragraph");
+    const facsPara = new Map<string, string>();
     if (paraSpec["source"] === "bodyWords") {
-      for (const w of lineWords) {
-        const hit = facsPara.get(w.id);
-        if (hit) return hit;
+      const bw = specOf(spec, "bodyWord");
+      const paraPath = paraSpec["path"] as string[];
+      const paraTag = paraPath[paraPath.length - 1]!;
+      let paraCounter = 0;
+      for (const pEl of descendantsOf(bodyRoot, paraTag)) {
+        const facsList: string[] = [];
+        for (const desc of [pEl, ...allDescendants(pEl)]) {
+          if (desc.tag === "w") {
+            const f = (getAttr(desc, (typeof bw["facsAttr"] === "string" ? bw["facsAttr"] : "facs")) || "").replace(/^#/, "");
+            if (f) facsList.push(f);
+          }
+        }
+        if (!facsList.length) continue;
+        paraCounter += 1;
+        const pid = getAttr(pEl, "xml:id") || `${stem}-para${String(paraCounter).padStart(3, "0")}`;
+        for (const f of facsList) facsPara.set(f, pid);
       }
-      return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
     }
-    if (!ancestorTag && !ancestorClass) return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
-    let el: SegNode | null = lineEl.parent;
-    while (el) {
-      const hit = ancestorTag ? el.tag === ancestorTag : (el.attrs["class"] ?? "").split(/\s+/).includes(ancestorClass!);
-      if (hit) return containerPara.get(el) ?? `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
-      el = el.parent;
-    }
-    return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
-  };
-
-  const lines: SegLine[] = [];
-  const seenIds = new Set<string>();
-  let wordCounter = 0;
-  lineEls.forEach((lineEl, li) => {
-    const lineIdx = li + 1;
-    const nativeLineId = getAttr(lineEl, (typeof specOf(spec, "line")["id"] === "string" ? specOf(spec, "line")["id"] as string : "@id").replace(/^@/, "")) || "";
-    const lineId = nativeLineId || `${stem}-l${String(lineIdx).padStart(3, "0")}`;
-    if (seenIds.has(lineId)) throw new Error(`${filepath}: duplicate line id ${lineId}`);
-    seenIds.add(lineId);
-
-    const words: SegWord[] = [];
-    for (const wordEl of wordElsOf(lineEl)) {
-      wordCounter += 1;
-      const nativeWid = getAttr(wordEl, (typeof specOf(spec, "word")["id"] === "string" ? specOf(spec, "word")["id"] as string : "@id").replace(/^@/, "")) || "";
-      const wid = nativeWid || `${stem}-w${String(wordCounter).padStart(4, "0")}`;
-      if (seenIds.has(wid)) throw new Error(`${filepath}: duplicate word id ${wid}`);
-      seenIds.add(wid);
-      const wb = specOf(spec, "word")["bboxTitle"] ? titleBbox(wordEl) : extractPoints(wordEl, specOf(spec, "word")["points"]);
-      words.push({
-        id: wid,
-        text: extractText(wordEl, specOf(spec, "word")["text"], facsMap, wid),
-        region: regionStr(wb),
-        bbox: wb,
-        subtype: wordEl.attrs["subtype"] ?? "",
-        native_id: nativeWid,
+    const containerPara = new Map<SegNode, string>();
+    const ancestorTag = paraSpec["ancestor"] as string | undefined;
+    const ancestorClass = paraSpec["ancestorClass"] as string | undefined;
+    if (ancestorTag || ancestorClass) {
+      const containers = ancestorClass
+        ? cssSelectSimple(canvasEl, `.${ancestorClass}`)
+        : descendantsOf(canvasEl, ancestorTag!);
+      containers.forEach((cel, i) => {
+        const native = getAttr(cel, "xml:id") || cel.attrs["id"] || cel.attrs["ID"] || "";
+        containerPara.set(cel, native || `${stem}-para${String(i + 1).padStart(3, "0")}`);
       });
     }
 
-    const lineTextSpec = specOf(spec, "line")["text"] ?? "join-words";
-    let text: string;
-    if (lineTextSpec === "join-words") {
-      text = words.filter((w) => w.text).map((w) => w.text).join(" ");
-    } else {
-      text = extractText(lineEl, lineTextSpec, facsMap, lineId);
-      if (!text) text = words.filter((w) => w.text).map((w) => w.text).join(" ");
-    }
-    if (!text) return;
-
-    let lb: [number, number, number, number] | null;
-    if (specOf(spec, "line")["bboxTitle"]) lb = titleBbox(lineEl);
-    else lb = extractPoints(lineEl, specOf(spec, "line")["points"]);
-    if (lb === null && words.length) {
-      const boxes = words.map((w) => w.bbox).filter((b): b is [number, number, number, number] => b !== null);
-      if (boxes.length) {
-        const x0 = Math.min(...boxes.map((b) => b[0])), y0 = Math.min(...boxes.map((b) => b[1]));
-        const x1 = Math.max(...boxes.map((b) => b[0] + b[2])), y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
-        lb = [x0, y0, x1 - x0, y1 - y0];
+    const paraOf = (lineEl: SegNode, lineWords: SegWord[], lineIdx: number): string => {
+      if (paraSpec["source"] === "bodyWords") {
+        for (const w of lineWords) {
+          const hit = facsPara.get(w.id);
+          if (hit) return hit;
+        }
+        return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
       }
-    }
+      if (!ancestorTag && !ancestorClass) return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
+      let el: SegNode | null = lineEl.parent;
+      while (el) {
+        const hit = ancestorTag ? el.tag === ancestorTag : (el.attrs["class"] ?? "").split(/\s+/).includes(ancestorClass!);
+        if (hit) return containerPara.get(el) ?? `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
+        el = el.parent;
+      }
+      return `${stem}-solo${String(lineIdx).padStart(3, "0")}`;
+    };
 
-    lines.push({
-      line_id: lineId,
-      para_id: paraOf(lineEl, words, lineIdx),
-      text,
-      region: regionStr(lb),
-      bbox: lb,
-      native_id: nativeLineId,
-      words,
+    const lines: SegLine[] = [];
+    const seenIds = new Set<string>();
+    let wordCounter = 0;
+    lineEls.forEach((lineEl, li) => {
+      const lineIdx = li + 1;
+      const nativeLineId = getAttr(lineEl, (typeof specOf(spec, "line")["id"] === "string" ? specOf(spec, "line")["id"] as string : "@id").replace(/^@/, "")) || "";
+      const lineId = nativeLineId || `${stem}-l${String(lineIdx).padStart(3, "0")}`;
+      if (seenIds.has(lineId)) throw new Error(`${filepath}: duplicate line id ${lineId}`);
+      seenIds.add(lineId);
+
+      const words: SegWord[] = [];
+      for (const wordEl of wordElsOf(lineEl)) {
+        wordCounter += 1;
+        const nativeWid = getAttr(wordEl, (typeof specOf(spec, "word")["id"] === "string" ? specOf(spec, "word")["id"] as string : "@id").replace(/^@/, "")) || "";
+        const wid = nativeWid || `${stem}-w${String(wordCounter).padStart(4, "0")}`;
+        if (seenIds.has(wid)) throw new Error(`${filepath}: duplicate word id ${wid}`);
+        seenIds.add(wid);
+        const wb = specOf(spec, "word")["bboxTitle"] ? titleBbox(wordEl) : extractPoints(wordEl, specOf(spec, "word")["points"]);
+        words.push({
+          id: wid,
+          text: extractText(wordEl, specOf(spec, "word")["text"], facsMap, wid),
+          region: regionStr(wb),
+          bbox: wb,
+          subtype: wordEl.attrs["subtype"] ?? "",
+          native_id: nativeWid,
+        });
+      }
+
+      const lineTextSpec = specOf(spec, "line")["text"] ?? "join-words";
+      let text: string;
+      if (lineTextSpec === "join-words") {
+        text = words.filter((w) => w.text).map((w) => w.text).join(" ");
+      } else {
+        text = extractText(lineEl, lineTextSpec, facsMap, lineId);
+        if (!text) text = words.filter((w) => w.text).map((w) => w.text).join(" ");
+      }
+      if (!text) return;
+
+      let lb: [number, number, number, number] | null;
+      if (specOf(spec, "line")["bboxTitle"]) lb = titleBbox(lineEl);
+      else lb = extractPoints(lineEl, specOf(spec, "line")["points"]);
+      if (lb === null && words.length) {
+        const boxes = words.map((w) => w.bbox).filter((b): b is [number, number, number, number] => b !== null);
+        if (boxes.length) {
+          const x0 = Math.min(...boxes.map((b) => b[0])), y0 = Math.min(...boxes.map((b) => b[1]));
+          const x1 = Math.max(...boxes.map((b) => b[0] + b[2])), y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
+          lb = [x0, y0, x1 - x0, y1 - y0];
+        }
+      }
+
+      lines.push({
+        line_id: lineId,
+        para_id: paraOf(lineEl, words, lineIdx),
+        text,
+        region: regionStr(lb),
+        bbox: lb,
+        native_id: nativeLineId,
+        words,
+      });
+    });
+
+    documents.push({
+      stem,
+      doc: fileStem,
+      format: fmt,
+      img_w: imgW,
+      img_h: imgH,
+      source_file: basename(filepath),
+      lines,
+      _root: bodyRoot,
     });
   });
+  return documents;
+}
 
-  return {
-    stem,
-    format: fmt,
-    img_w: imgW,
-    img_h: imgH,
-    source_file: basename(filepath),
-    lines,
-    _root: doc,
-  };
-  void descendantsAll;
+/** Parse one source file into its first canvas record (back-compat). */
+export function parseDocument(filepath: string, mapping?: Record<string, unknown>): ParsedDocument {
+  return parseDocuments(filepath, mapping)[0]!;
 }
 
 export function recordsSidecar(parsed: ParsedDocument): Record<string, unknown> {
   return {
     canvas: { id: parsed.stem, width: parsed.img_w, height: parsed.img_h },
-    source: { format: parsed.format, file: parsed.source_file },
+    source: { format: parsed.format, file: parsed.source_file, doc: parsed.doc ?? parsed.stem },
     lines: parsed.lines.map((line) => ({
       id: line.line_id,
       paraId: line.para_id,
@@ -711,8 +757,10 @@ export interface RenderRecord {
   wordxywh: string;
   wordtexts: string;
   facets: Record<string, string[]>;
-  /** 1-based page number (only when a page order was derived). */
+  /** 1-based page number within its document. */
   page?: number;
+  /** Document identity (meta + `doc` filter). */
+  doc?: string;
 }
 
 const esc = (s: string): string =>
@@ -723,6 +771,7 @@ export function lineRecords(
   parsed: ParsedDocument,
   facetLines: Array<Record<string, Set<string>>>,
   page?: number | null,
+  doc?: string | null,
 ): RenderRecord[] {
   return parsed.lines.map((line, i) => {
     const words = line.words.filter((w) => w.text);
@@ -744,6 +793,7 @@ export function lineRecords(
       facets: facetObj,
     };
     if (page !== null && page !== undefined) rec.page = page;
+    if (doc !== null && doc !== undefined) rec.doc = doc;
     return rec;
   });
 }
@@ -795,6 +845,7 @@ export function paraRecords(recs: RenderRecord[]): RenderRecord[] {
       facets: facetObj,
     };
     if (grecs[0]!.page !== undefined) paraRec.page = grecs[0]!.page;
+    if (grecs[0]!.doc !== undefined) paraRec.doc = grecs[0]!.doc;
     out.push(paraRec);
   }
   return out;
@@ -804,6 +855,9 @@ export function renderHtml(rec: RenderRecord): string {
   const filterSpans = Object.entries(rec.facets)
     .flatMap(([key, values]) => values.map((v) => `  <span data-pagefind-filter="${key}" hidden>${esc(v)}</span>`))
     .join("\n");
+  const docSpans = rec.doc !== undefined
+    ? `  <span data-pagefind-meta="doc:${escAttr(rec.doc)}"></span>\n  <span data-pagefind-filter="doc" hidden>${esc(rec.doc)}</span>\n`
+    : "";
   const paraSpans = rec.is_para
     ? `  <span data-pagefind-meta="para:${escAttr(rec.para_id)}"></span>\n  <span data-pagefind-meta="lines:${(rec.line_ids ?? []).join(",")}"></span>\n`
     : "";
@@ -816,7 +870,7 @@ export function renderHtml(rec: RenderRecord): string {
 <body data-pagefind-body>
   <span data-pagefind-meta="stem:${esc(rec.stem)}"></span>
   <span data-pagefind-meta="canvas:${escAttr(rec.canvas)}"></span>
-${rec.page !== undefined ? `  <span data-pagefind-meta="page:${rec.page}"></span>\n` : ""}  <span data-pagefind-meta="imgw:${rec.img_w}"></span>
+${rec.page !== undefined ? `  <span data-pagefind-meta="page:${rec.page}"></span>\n` : ""}${docSpans}  <span data-pagefind-meta="imgw:${rec.img_w}"></span>
   <span data-pagefind-meta="imgh:${rec.img_h}"></span>
   <span data-pagefind-meta="region:${escAttr(rec.region)}"></span>
   <span data-pagefind-meta="words:${rec.word_ids.join(",")}"></span>
@@ -858,103 +912,6 @@ function escapeRegex(s: string): string {
  * Segment all configured sources into staging pages (in-memory).
  * Mirror of segment_sources() in indexer/segmenter.py.
  */
-function normalizeOrderStem(value: string, mapping: Record<string, unknown>): string {
-  let stem = value.trim().split(/[/\\]/).pop() ?? "";
-  const dot = stem.lastIndexOf(".");
-  if (dot > 0) stem = stem.slice(0, dot);
-  const patterns = ((mapping["stem"] ?? {}) as Record<string, unknown>);
-  const rx = patterns["stripPrefixRegex"];
-  if (typeof rx === "string" && rx) stem = stem.replace(new RegExp(rx), "");
-  for (const suffix of (patterns["stripSuffixes"] as string[] | undefined) ?? []) {
-    if (stem.endsWith(suffix)) stem = stem.slice(0, stem.length - suffix.length);
-  }
-  return stem;
-}
-
-function jsonPathValues(doc: unknown, expr: string): string[] {
-  let current: unknown[] = [doc];
-  for (const segment of expr.split(".")) {
-    if (!segment) continue;
-    const m = /^([^\[\]]+)?(?:\[(\*|\d+)\])?$/.exec(segment);
-    if (!m) throw new Error(`unsupported json path segment: ${segment} in ${expr}`);
-    const [, key, index] = m;
-    const nxt: unknown[] = [];
-    for (const node of current) {
-      let val: unknown = node;
-      if (key) val = (node as Record<string, unknown> | null)?.[key];
-      if (index === "*") {
-        if (Array.isArray(val)) {
-          for (const item of val) nxt.push(item as unknown);
-        }
-      } else if (index !== undefined) {
-        if (Array.isArray(val) && Number(index) < val.length) nxt.push(val[Number(index)]);
-      } else {
-        nxt.push(val);
-      }
-    }
-    current = nxt;
-  }
-  return current.flatMap((v) =>
-    v === null || v === undefined || (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") || String(v) === ""
-      ? []
-      : [String(v)],
-  );
-}
-
-/** Derive 1-based page numbers from an order document (mapping-driven).
-
- * XML/HTML documents are segmented by the mapping's `pageOrder:`
- * binding for their detected format; JSON manifests use the binding's
- * JSON path. Throws on unrecognised documents, empty extractions, or
- * duplicate stems. Mirror of derive_page_order() in segmenter.py. */
-export function derivePageOrder(filepath: string, mapping?: Record<string, unknown>): Map<string, number> {
-  const m = mapping ?? loadIndexMapping();
-  const bindings = (m["pageOrder"] ?? {}) as Record<string, Record<string, unknown>>;
-  const dot = filepath.lastIndexOf(".");
-  const suffix = dot >= 0 ? filepath.slice(dot).toLowerCase() : "";
-  let rawStems: string[] = [];
-
-  if (suffix === ".json") {
-    const binding = bindings["manifest"];
-    if (!binding || !("json" in binding)) {
-      throw new Error(`${filepath}: no pageOrder.manifest binding in mapping`);
-    }
-    const doc: unknown = JSON.parse(readFileSync(filepath, "utf-8"));
-    rawStems = jsonPathValues(doc, String(binding["json"]));
-  } else if (SOURCE_SUFFIXES.has(suffix)) {
-    let tree: SegNode;
-    try {
-      tree = loadTree(readFileSync(filepath, "utf-8"));
-    } catch (e) {
-      throw new Error(`${filepath}: cannot parse page order document: ${String(e)}`);
-    }
-    const fmt = detectOnTree(tree, m);
-    const binding = fmt ? bindings[fmt] : undefined;
-    if (!binding) {
-      throw new Error(`${filepath}: unrecognised page order document format`);
-    }
-    for (const el of select(tree, binding)) {
-      const raw = extractText(el, binding["stem"], new Map(), "");
-      if (!raw) {
-        throw new Error(`${filepath}: pageOrder element without stem (${String(binding["stem"])})`);
-      }
-      rawStems.push(raw);
-    }
-  } else {
-    throw new Error(`${filepath}: unsupported page order document (expected XML/HTML/JSON)`);
-  }
-
-  const order = new Map<string, number>();
-  rawStems.forEach((raw, i) => {
-    const stem = normalizeOrderStem(raw, m);
-    if (!stem) throw new Error(`${filepath}: empty stem derived from ${JSON.stringify(raw)}`);
-    if (order.has(stem)) throw new Error(`${filepath}: duplicate stem in page order: ${stem}`);
-    order.set(stem, i + 1);
-  });
-  if (!order.size) throw new Error(`${filepath}: page order document yielded no pages`);
-  return order;
-}
-
 export function segmentSources(
   entries: NormalizedSource[],
   outputDir?: string,
@@ -965,8 +922,17 @@ export function segmentSources(
   ) => { facets: Record<string, Array<Record<string, Set<string>>>>; stats: FacetStats },
   entitiesAliasMaps?: Record<string, Record<string, string>>,
 ): SegmentedPage[] {
-  interface Cand { rank: number; entryIdx: number; path: string; mapping: Record<string, unknown> }
-  const byStem = new Map<string, Cand>();
+  interface Cand { rank: number; entryIdx: number; path: string; mapping: Record<string, unknown>; docIdx: number; parsed: ParsedDocument; docId: string }
+  const keyOf = (docId: string, stem: string): string => `${docId}\0${stem}`;
+  const byKey = new Map<string, Cand>();
+  const fileKeys: string[] = [];
+  const fileKeyOf = (entryIdx: number, path: string): string => `${entryIdx}\0${path}`;
+  const docIdFor = (entryDir: string, path: string): string => {
+    const rel = relative(entryDir, path).split(sep).join("/");
+    const slash = rel.lastIndexOf("/");
+    const dot = rel.lastIndexOf(".");
+    return dot > slash ? rel.slice(0, dot) : rel;
+  };
   for (let entryIdx = 0; entryIdx < entries.length; entryIdx++) {
     const entry = entries[entryIdx]!;
     if (!existsSync(entry.dir) || !statSync(entry.dir).isDirectory()) {
@@ -988,32 +954,70 @@ export function segmentSources(
         log.warning(`skipping unrecognised source format: ${path}`);
         continue;
       }
-      const stem = stemOf(path, mapping);
       const rank = precedence.indexOf(fmt) >= 0 ? precedence.indexOf(fmt) : precedence.length;
-      const prev = byStem.get(stem);
-      if (!prev || rank < prev.rank || (rank === prev.rank && entryIdx < prev.entryIdx)) {
-        byStem.set(stem, { rank, entryIdx, path, mapping });
+      let docs: ParsedDocument[];
+      try {
+        docs = parseDocuments(path, mapping);
+      } catch (e) {
+        log.warning(`skipping unparseable source ${path}: ${String(e)}`);
+        continue;
       }
+      const docId = docIdFor(entry.dir, path);
+      const fk = fileKeyOf(entryIdx, path);
+      if (!fileKeys.includes(fk)) fileKeys.push(fk);
+      docs.forEach((parsed0, docIdx) => {
+        const parsed: ParsedDocument = { ...parsed0, doc: docId };
+        const key = keyOf(docId, parsed.stem);
+        const prev = byKey.get(key);
+        if (!prev || rank < prev.rank || (rank === prev.rank && entryIdx < prev.entryIdx)) {
+          byKey.set(key, { rank, entryIdx, path, mapping, docIdx, parsed, docId });
+        }
+      });
     }
   }
 
-  const stemsSorted = [...byStem.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const parsedByStem: Record<string, ParsedDocument> = {};
-  const docRoots: Record<string, SegNode> = {};
-  const mappings: Record<string, Record<string, unknown>> = {};
-  for (const [stem, cand] of stemsSorted) {
-    const parsed = parseDocument(cand.path, cand.mapping);
-    parsedByStem[stem] = parsed;
-    docRoots[stem] = parsed._root;
-    mappings[stem] = cand.mapping;
+  const ordered = [...byKey.entries()].sort(([, a], [, b]) => {
+    const fa = fileKeys.indexOf(fileKeyOf(a.entryIdx, a.path));
+    const fb = fileKeys.indexOf(fileKeyOf(b.entryIdx, b.path));
+    if (fa !== fb) return fa - fb;
+    if (a.docIdx !== b.docIdx) return a.docIdx - b.docIdx;
+    return a.parsed.stem < b.parsed.stem ? -1 : a.parsed.stem > b.parsed.stem ? 1 : 0;
+  });
+
+  // Collision detection on emitted (prefix, stem): same-stem canvases
+  // from different documents in one directory would share staging URLs
+  // and records paths; colliding groups namespace under their doc id.
+  const prefixFor = (cand: Cand): string => {
+    const entry = entries[cand.entryIdx]!;
+    const relDir = relative(entry.dir, join(cand.path, ".."));
+    return relDir && relDir !== "." ? `${relDir.split(sep).join("/")}/` : "";
+  };
+  const groupCounts = new Map<string, number>();
+  for (const [, cand] of ordered) {
+    const gk = `${prefixFor(cand)}\0${cand.parsed.stem}`;
+    groupCounts.set(gk, (groupCounts.get(gk) ?? 0) + 1);
   }
 
-  let facetsByStem: Record<string, Array<Record<string, Set<string>>>> = {};
-  if (Object.keys(parsedByStem).length && extractFacetsFn) {
-    const anyMapping = mappings[Object.keys(mappings)[0]!]!;
-    facetsByStem = extractFacetsFn(parsedByStem, docRoots, anyMapping).facets;
+  // Facets keyed by (doc, stem): extractFacets is stem-keyed, so run it
+  // per document group and merge.
+  const facetsByKey: Record<string, Array<Record<string, Set<string>>>> = {};
+  if (ordered.length && extractFacetsFn) {
+    const byDoc = new Map<string, Record<string, ParsedDocument>>();
+    const rootsByDoc = new Map<string, Record<string, SegNode>>();
+    let anyMapping: Record<string, unknown> | undefined;
+    for (const [, cand] of ordered) {
+      anyMapping ??= cand.mapping;
+      (byDoc.get(cand.docId) ?? byDoc.set(cand.docId, {}).get(cand.docId))![cand.parsed.stem] = cand.parsed;
+      (rootsByDoc.get(cand.docId) ?? rootsByDoc.set(cand.docId, {}).get(cand.docId))![cand.parsed.stem] = cand.parsed._root;
+    }
+    for (const [docId, docParsed] of byDoc) {
+      const facetsAll = extractFacetsFn(docParsed, rootsByDoc.get(docId)!, anyMapping!).facets;
+      for (const [stem, stemFacets] of Object.entries(facetsAll)) {
+        facetsByKey[keyOf(docId, stem)] = stemFacets;
+      }
+    }
     if (entitiesAliasMaps) {
-      for (const stemFacets of Object.values(facetsByStem)) {
+      for (const stemFacets of Object.values(facetsByKey)) {
         for (const lineFacets of stemFacets) {
           for (const [key, amap] of Object.entries(entitiesAliasMaps)) {
             const cur = lineFacets[key];
@@ -1025,31 +1029,22 @@ export function segmentSources(
   }
 
   const pages: SegmentedPage[] = [];
-  const orderMaps = new Map<number, Map<string, number>>();
-  for (const [stem, cand] of stemsSorted) {
-    const parsed = parsedByStem[stem]!;
+  const docPageCounter = new Map<string, number>();
+  for (const [key, cand] of ordered) {
+    const stem = cand.parsed.stem;
+    const pageNo = (docPageCounter.get(cand.docId) ?? 0) + 1;
+    docPageCounter.set(cand.docId, pageNo);
     const entry = entries[cand.entryIdx]!;
+    let prefix = prefixFor(cand);
+    if ((groupCounts.get(`${prefix}\0${stem}`) ?? 0) > 1) prefix = `${cand.docId}/`;
     if (outputDir && entry.records) {
       const recordsDir = join(outputDir, "records");
       mkdirSync(recordsDir, { recursive: true });
-      writeFileSync(join(recordsDir, `${stem}.json`), `${JSON.stringify(recordsSidecar(parsed), null, 1)}\n`);
+      const recPath = join(recordsDir, `${prefix}${stem}.json`);
+      mkdirSync(join(recPath, ".."), { recursive: true });
+      writeFileSync(recPath, `${JSON.stringify(recordsSidecar(cand.parsed), null, 1)}\n`);
     }
-    let pageNo: number | undefined;
-    const orderFrom = entry.pageOrderFrom;
-    if (orderFrom) {
-      if (!orderMaps.has(cand.entryIdx)) {
-        orderMaps.set(cand.entryIdx, derivePageOrder(orderFrom, cand.mapping));
-      }
-      const omap = orderMaps.get(cand.entryIdx)!;
-      const found = omap.get(stem);
-      if (found === undefined) {
-        throw new Error(`${cand.path}: stem '${stem}' not in page order document ${orderFrom}`);
-      }
-      pageNo = found;
-    }
-    const recs = lineRecords(parsed, facetsByStem[stem] ?? [], pageNo);
-    const relDir = relative(entry.dir, join(cand.path, ".."));
-    const prefix = relDir && relDir !== "." ? `${relDir.split(sep).join("/")}/` : "";
+    const recs = lineRecords(cand.parsed, facetsByKey[key] ?? [], pageNo, cand.docId);
     recs.forEach((rec, i) => {
       pages.push({ relativePath: `${prefix}${stem}_l${String(i + 1).padStart(3, "0")}.html`, filepath: cand.path, content: renderHtml(rec) });
     });

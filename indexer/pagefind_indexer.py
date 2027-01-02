@@ -936,7 +936,6 @@ def normalize_sources(value):
         out.append({
             "dir": dir_value,
             "mapping": _path_value(entry.get("mapping"), "sources.mapping"),
-            "pageOrderFrom": _path_value(entry.get("pageOrderFrom"), "sources.pageOrderFrom"),
             "records": entry.get("records") is True,
             "exclude": list(exclude),
         })
@@ -965,12 +964,52 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
     first selected index in multi-index runs). All paths returned as str.
     Paths stay cwd-relative, exactly as before.
 
+    Sources-only indexes (no `files:`/`content:`/`index:` sections at
+    all) resolve from their `sources:` entries alone: `source_dir` is
+    the first entry's dir (log/playground-warning anchor only — no HTML
+    scan happens), and the output directory is required explicitly
+    (`-o`; a `files.output` cannot exist without `files:`). The
+    relaxation is all-or-nothing: if any HTML section is present the
+    historical validation below runs unchanged.
+
     Returns a dict: source_dir, output_dir, include, exclude, ignore,
-    url_handling, pagefind_config, index_config.
+    url_handling, pagefind_config, index_config, html_source.
     Raises ConfigError if the entry lacks required sections or no source
     can be resolved.
     """
     if not isinstance(config, dict) or "files" not in config:
+        # Sources-only branch: none of the HTML sections present. Any
+        # partial presence falls through to the historical errors below.
+        if isinstance(config, dict) and "content" not in config and "index" not in config:
+            sources = normalize_sources(config.get("sources"))
+            if not sources:
+                raise ConfigError(
+                    "No file section in config! (a sources-only index requires a non-empty 'sources:' section)"
+                )
+            if apply_cli and cli_output is not None:
+                output_dir = _path_value(cli_output, "output (-o/--output)")
+            else:
+                raise ConfigError(
+                    "sources-only index requires an explicit output directory "
+                    "(set -o/--output; there is no files.source to default from)"
+                )
+            url_handling = config.get("url_handling", "default")
+            if url_handling not in ["default", "redirect"]:
+                log.warning(f"Unknown url_handling option '{url_handling}', falling back to 'default'")
+                url_handling = "default"
+            return {
+                "source_dir": sources[0]["dir"],
+                "output_dir": output_dir,
+                "include": None,
+                "exclude": None,
+                "ignore": None,
+                "url_handling": url_handling,
+                "pagefind_config": normalize_pagefind_config(config.get("pagefind")),
+                "index_config": {},
+                "sources": sources,
+                "facets_config": normalize_facets_config(config.get("facets")),
+                "html_source": False,
+            }
         raise ConfigError("No file section in config!")
     files_cfg = _require_mapping(config["files"], "files")
 
@@ -1020,6 +1059,7 @@ def resolve_index(config, cli_source=None, cli_output=None, apply_cli=True):
         "index_config": index_config,
         "sources": normalize_sources(config.get("sources")),
         "facets_config": normalize_facets_config(config.get("facets")),
+        "html_source": True,
     }
 
 
@@ -1137,18 +1177,19 @@ def run(args):
             log.info(f"Using configuration from: '{args.config}'")
             log.info(f"[{name}] URL handling strategy: '{resolved['url_handling']}'")
 
-            file_list = create_file_list(source_dir, resolved["include"],
-                                         resolved["exclude"], resolved["ignore"])
             _facets_cfg = resolved.get("facets_config") or {}
             _auth, alias_maps = _load_entities_table(_facets_cfg.get("entities"))
             pages = []
-            for relative_path, filepath in file_list.items():
-                try:
-                    pages.append(Page(relative_path, filepath,
-                                      preprocess_html_file(filepath, resolved["index_config"],
-                                                           entities_alias_maps=alias_maps or None)))
-                except Exception as e:
-                    log.error(f"Error preprocessing file {filepath}: {e}")
+            if resolved.get("html_source", True):
+                file_list = create_file_list(source_dir, resolved["include"],
+                                             resolved["exclude"], resolved["ignore"])
+                for relative_path, filepath in file_list.items():
+                    try:
+                        pages.append(Page(relative_path, filepath,
+                                          preprocess_html_file(filepath, resolved["index_config"],
+                                                               entities_alias_maps=alias_maps or None)))
+                    except Exception as e:
+                        log.error(f"Error preprocessing file {filepath}: {e}")
             for entry in resolved.get("sources") or []:
                 try:
                     for segmented_rel, segmented_path, segmented_html in segment_sources(

@@ -1,0 +1,7 @@
+# Sources-only fixture: no files:/content:/index: sections. Output is
+# required explicitly (-o) because there is no files.source to default from.
+sources:
+  - dir: tests/fixtures/sources-site
+    records: true
+facets:
+  sidecar: true

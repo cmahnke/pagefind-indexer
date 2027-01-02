@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic multi-canvas TEI fixture: two surfaces with text plus an
+     empty surface (no lines), for multi-canvas segmentation tests. -->
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:id="multi">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title>Multi-canvas fixture</title></titleStmt>
+    </fileDesc>
+  </teiHeader>
+  <facsimile>
+    <surface xml:id="surf-alpha" lrx="1000" lry="1400">
+      <graphic url="images/alpha.jpg"/>
+      <zone type="line" points="10,10 500,10 500,60 10,60" xml:id="a-l001">
+        <zone type="word" points="10,10 200,10 200,60 10,60" xml:id="a-w001"/>
+      </zone>
+      <zone type="line" points="10,80 500,80 500,130 10,130" xml:id="a-l002">
+        <zone type="word" points="10,80 200,80 200,130 10,130" xml:id="a-w002"/>
+      </zone>
+    </surface>
+    <surface xml:id="surf-beta" lrx="1200" lry="1500">
+      <graphic url="images/beta.jpg"/>
+      <zone type="line" points="20,20 600,20 600,80 20,80" xml:id="b-l001">
+        <zone type="word" points="20,20 300,20 300,80 20,80" xml:id="b-w001"/>
+      </zone>
+    </surface>
+    <surface xml:id="surf-empty" lrx="800" lry="900">
+      <graphic url="images/empty.jpg"/>
+    </surface>
+  </facsimile>
+  <text>
+    <body>
+      <div type="page" facs="#surf-alpha">
+        <p><w facs="#a-w001">Alpha</w> <placeName><w facs="#a-w002">Darlingerode</w></placeName></p>
+      </div>
+      <div type="page" facs="#surf-beta">
+        <p><w facs="#b-w001">Beta</w></p>
+      </div>
+      <div type="page" facs="#surf-empty"></div>
+    </body>
+  </text>
+</TEI>

@@ -49,7 +49,7 @@ test("segmented spans folded with table, raw without", () => {
     const { aliasMaps } = loadEntitiesTable(setupEntities(dir));
 
     const folded = segmentSources(
-      [{ dir: src, mapping: null, pageOrderFrom: null, records: false, exclude: [] }],
+      [{ dir: src, mapping: null, records: false, exclude: [] }],
       undefined,
       extractFacets,
       aliasMaps,
@@ -57,7 +57,7 @@ test("segmented spans folded with table, raw without", () => {
     assert.match(folded[0]?.content ?? "", /data-pagefind-filter="place" hidden>Wernigerode</);
 
     const raw = segmentSources(
-      [{ dir: src, mapping: null, pageOrderFrom: null, records: false, exclude: [] }],
+      [{ dir: src, mapping: null, records: false, exclude: [] }],
       undefined,
       extractFacets,
     );

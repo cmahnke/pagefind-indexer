@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<TEI xmlns="http://www.tei-c.org/ns/1.0">
-  <teiHeader><fileDesc><titleStmt><title>Combined</title></titleStmt></fileDesc></teiHeader>
-  <facsimile>
-    <surface xml:id="surf-page001" lrx="1000" lry="1400"><graphic url="images/page001.jpg"/></surface>
-    <surface xml:id="surf-page002" lrx="1000" lry="1400"><graphic url="images/page002.jpg"/></surface>
-  </facsimile>
-  <text><body><p>x</p></body></text>
-</TEI>

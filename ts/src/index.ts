@@ -74,12 +74,12 @@ export {
   polygonBbox,
   detectFormat,
   parseDocument,
+  parseDocuments,
   recordsSidecar,
   lineRecords,
   paraRecords,
   renderHtml,
   segmentSources,
-  derivePageOrder,
 } from "./segmenter.js";
 export type {
   SegNode,

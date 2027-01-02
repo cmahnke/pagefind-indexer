@@ -17,10 +17,11 @@ import {
   normalizeSources,
   normalizeValue,
   parseDocument,
-  recordsSidecar,
+  parseDocuments,
   regexDates,
   resolveIndex,
   segmentSources,
+  extractFacets,
   writeFacetsSidecar,
   enrichmentFunctions,
 } from "../../dist/index.js";
@@ -60,7 +61,7 @@ test("resolveIndex sources normalized", () => {
     sources: [{ dir: "a/b", records: true, exclude: ["x.xml"] }],
     facets: { sidecar: true, entities: "config/entities.yaml" },
   }));
-  assert.deepEqual(r.sources, [{ dir: "a/b", mapping: null, pageOrderFrom: null, records: true, exclude: ["x.xml"] }]);
+  assert.deepEqual(r.sources, [{ dir: "a/b", mapping: null, records: true, exclude: ["x.xml"] }]);
   assert.deepEqual(r.facetsConfig, { sidecar: true, entities: "config/entities.yaml" });
 });
 
@@ -111,21 +112,29 @@ test("parseDocument para assignment", () => {
   assert.equal(page.lines[0]?.words[0]?.text, "Hello");
 });
 
-test("segmentSources matches oracle (pages + records)", () => {
+test("segmentSources matches oracle (pages + records)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "pf-seg-"));
   try {
     const pages = segmentSources(
-      [{ dir: join(FIXTURES, "sources-site"), mapping: null, pageOrderFrom: null, records: true, exclude: [] }],
+      [{ dir: join(FIXTURES, "sources-site"), mapping: null, records: true, exclude: [] }],
       dir,
+      extractFacets,
     );
     const got = pages.map((p) => ({ relativePath: p.relativePath, content: p.content }));
     assert.deepEqual(got, EXPECTED.pages);
-    /** @type {Record<string, string>} */ const FILES = { page001: "001_page001.xml", "page-words": "page-words.xml", sample: "sample.alto.xml" };
-    for (const [name, rec] of Object.entries(EXPECTED.records)) {
-      const stem = name.replace(/\.json$/, "");
-      const parsed = parseDocument(join(FIXTURES, "sources-site", FILES[stem] ?? ""));
-      assert.deepEqual(recordsSidecar(parsed), rec);
-    }
+    // Records parity via written files (keys are records-relative paths).
+    const { readdirSync, statSync } = await import("node:fs");
+    /** @param {string} d @param {string} base @returns {Record<string, unknown>} */
+    const walkRecords = (d, base) => {
+      /** @type {Record<string, unknown>} */ const out = {};
+      for (const name of readdirSync(d).sort()) {
+        const fp = join(d, name);
+        if (statSync(fp).isDirectory()) Object.assign(out, walkRecords(fp, base));
+        else out[fp.slice(base.length + 1)] = JSON.parse(readFileSync(fp, "utf-8"));
+      }
+      return out;
+    };
+    assert.deepEqual(walkRecords(dir, dir), EXPECTED.records);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -169,4 +178,49 @@ test("config-sources fixture resolves", () => {
   assert.equal(r.sources.length, 1);
   assert.equal(r.sources[0]?.records, true);
   assert.deepEqual(r.facetsConfig, { sidecar: true, entities: undefined });
+});
+
+test("parseDocuments multi-canvas TEI", () => {
+  const docs = parseDocuments(join(FIXTURES, "sources-site", "multi.tei.xml"));
+  assert.deepEqual(docs.map((d) => d.stem), ["alpha", "beta", "empty"]);
+  assert.deepEqual(docs.map((d) => [d.img_w, d.img_h]),
+    [[1000, 1400], [1200, 1500], [800, 900]]);
+  assert.equal(docs[0]?.lines[0]?.text, "Alpha");
+  assert.equal(docs[1]?.lines[0]?.text, "Beta");
+  assert.equal(docs[2]?.lines.length, 0);
+});
+
+test("resolveIndex sources-only requires explicit output", () => {
+  const cfg = { sources: [{ dir: "a/b", records: true }] };
+  assert.throws(() => resolveIndex(cfg), /sources-only index requires an explicit output/);
+  const r = resolveIndex(cfg, undefined, "out");
+  assert.equal(r.sourceDir, "a/b");
+  assert.equal(r.outputDir, "out");
+  assert.equal(r.include, null);
+  assert.equal(r.htmlSource, false);
+  assert.deepEqual(r.sources, [{ dir: "a/b", mapping: null, records: true, exclude: [] }]);
+  assert.throws(() => resolveIndex(cfg, undefined, "out", false),
+    /sources-only index requires an explicit output/);
+});
+
+test("resolveIndex sources-only failures keep historical errors", () => {
+  assert.throws(() => resolveIndex({}), /a sources-only index requires a non-empty 'sources:' section/);
+  assert.throws(() => resolveIndex({ sources: [] }, undefined, "out"),
+    /a sources-only index requires a non-empty 'sources:' section/);
+  assert.throws(() => resolveIndex({ sources: [{ dir: "a/b" }], files: { output: "o" } }, undefined, "out"),
+    /No source directory configured/);
+  assert.throws(() => resolveIndex({ sources: [{ dir: "a/b" }], content: { ignore: [] } }, undefined, "out"),
+    /No file section in config!/);
+  assert.throws(() => resolveIndex({ sources: [{ dir: "a/b" }], index: { body: ["x"] } }, undefined, "out"),
+    /No file section in config!/);
+  const full = resolveIndex({ files: { source: "s" }, content: { ignore: [] }, index: { body: ["x"] } });
+  assert.equal(full.htmlSource, true);
+});
+
+test("config-sources-only fixture resolves", () => {
+  const cfg = loadConfig(join(FIXTURES, "config-sources-only.yaml"));
+  assert.ok(cfg);
+  const r = resolveIndex(cfg, undefined, "tests/fixtures/out-sources-only");
+  assert.equal(r.sourceDir, "tests/fixtures/sources-site");
+  assert.equal(r.htmlSource, false);
 });

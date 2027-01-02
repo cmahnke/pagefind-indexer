@@ -55,8 +55,8 @@ def default_mapping() -> dict:
         "formats": {
             "tei": {
                 "detect": {"root": "TEI"},
-                "canvas": {"xpath": "//*[local-name()='facsimile']/*[local-name()='surface'][1]",
-                           "width": "@lrx", "height": "@lry"},
+                "canvas": {"xpath": "//*[local-name()='facsimile']/*[local-name()='surface']",
+                           "width": "@lrx", "height": "@lry", "stem": "graphic/@url|@xml:id"},
                 "line": {"xpath": ".//*[local-name()='zone'][@type='line']",
                          "id": "@xml:id", "points": "@points", "text": "join-words"},
                 "word": {"xpath": ".//*[local-name()='zone'][@type='word']",
@@ -66,8 +66,8 @@ def default_mapping() -> dict:
             },
             "page": {
                 "detect": {"root": "PcGts"},
-                "canvas": {"xpath": "//*[local-name()='Page'][1]",
-                           "width": "@imageWidth", "height": "@imageHeight"},
+                "canvas": {"xpath": "//*[local-name()='Page']",
+                           "width": "@imageWidth", "height": "@imageHeight", "stem": "@imageFilename"},
                 "line": {"xpath": ".//*[local-name()='TextLine']", "id": "@id",
                          "points": "Coords/@points", "text": "TextEquiv/Unicode|Unicode"},
                 "word": {"xpath": ".//*[local-name()='Word']", "id": "@id",
@@ -76,8 +76,8 @@ def default_mapping() -> dict:
             },
             "alto": {
                 "detect": {"root": "alto"},
-                "canvas": {"xpath": "//*[local-name()='Page'][1]",
-                           "width": "@WIDTH", "height": "@HEIGHT"},
+                "canvas": {"xpath": "//*[local-name()='Page']",
+                           "width": "@WIDTH", "height": "@HEIGHT", "stem": "@ID"},
                 "line": {"xpath": ".//*[local-name()='TextLine']", "id": "@ID",
                          "points": {"geometryAttrs": {"x": "HPOS", "y": "VPOS", "w": "WIDTH", "h": "HEIGHT"}},
                          "text": "join-words"},
@@ -88,7 +88,7 @@ def default_mapping() -> dict:
             },
             "hocr": {
                 "detect": {"class": "ocr_page"},
-                "canvas": {"css": ".ocr_page", "bboxTitle": True},
+                "canvas": {"css": ".ocr_page", "bboxTitle": True, "stem": "@id"},
                 "line": {"css": ".ocr_line", "id": "@id", "bboxTitle": True, "text": "join-words"},
                 "word": {"css": ".ocrx_word", "id": "@id", "bboxTitle": True, "text": "self"},
                 "paragraph": {"ancestorClass": "ocr_par"},
@@ -102,13 +102,6 @@ def default_mapping() -> dict:
             "date": {"key": "date", "whenAttr": "when"},
         },
         "stem": {"stripPrefixRegex": r"^\d+_", "stripSuffixes": [".alto"]},
-        "pageOrder": {
-            "tei": {"xpath": "//*[local-name()='surface']", "stem": "graphic/@url|@xml:id"},
-            "page": {"xpath": "//*[local-name()='Page']", "stem": "@imageFilename"},
-            "alto": {"xpath": "//*[local-name()='Page']", "stem": "@ID"},
-            "hocr": {"css": ".ocr_page", "stem": "@id"},
-            "manifest": {"json": "items[*].id"},
-        },
     }
 
 
@@ -433,8 +426,60 @@ def detect_format(path: Path, mapping: dict | None = None) -> str | None:
 
 # ---------------------------------------------------------------- parsing
 
-def parse_document(path: Path, mapping: dict | None = None) -> dict:
-    """Parse one source file (TEI/PAGE/ALTO/hOCR) into canonical records."""
+def _normalize_canvas_stem(value: str, mapping: dict) -> str:
+    """Normalize a canvas stem candidate (basename, strip extension, stem patterns)."""
+    stem = re.split(r"[/\\]", value.strip())[-1]
+    if "." in stem:
+        stem = stem.rsplit(".", 1)[0]
+    patterns = (mapping or {}).get("stem") or {}
+    rx = patterns.get("stripPrefixRegex")
+    if rx:
+        stem = re.sub(rx, "", stem)
+    for suffix in patterns.get("stripSuffixes", []):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+    return stem
+
+
+def _facs_body_root(doc, canvas_el, spec: dict, parent_map: dict | None = None):
+    """Root for facet entity extraction for one canvas.
+
+    For TEI facsLookup formats the entity markup lives in body <div>s
+    linked to surfaces via div/@facs="#<surface xml:id>"; pair the canvas
+    surface with its div so markup stays visible per canvas. Falls back
+    to the whole document otherwise. ET trees have no parent pointers, so
+    callers pass the document parent map built in parse_documents.
+    """
+    para_spec = spec.get("paragraph") or {}
+    if para_spec.get("source") != "bodyWords":
+        return doc
+    surf_id = _attr(canvas_el, "xml:id") or ""
+    if not surf_id:
+        return doc
+
+    def _par(el):
+        if _is_bs4(el):
+            return el.parent if hasattr(el, "parent") else None
+        return parent_map.get(el) if parent_map is not None else _parent(el)
+
+    for desc in _descendants(doc, para_spec["path"][-1] if para_spec.get("path") else "p"):
+        el = desc
+        while el is not None:
+            facs = (_attr(el, "facs") or "").lstrip("#")
+            if facs == surf_id:
+                return el
+            el = _par(el)
+    return doc
+
+
+def parse_documents(path: Path, mapping: dict | None = None) -> list[dict]:
+    """Parse one source file (TEI/PAGE/ALTO/hOCR) into one canonical
+    record per canvas element, in document order.
+
+    A file with a single canvas behaves exactly like the historical
+    parse_document (filename stem unless canvas.stem is configured).
+    Multi-canvas files require determinable, unique canvas stems.
+    """
     mapping = mapping or load_index_mapping()
     try:
         doc = _load_tree(path)
@@ -444,67 +489,13 @@ def parse_document(path: Path, mapping: dict | None = None) -> dict:
     if fmt is None or fmt not in mapping.get("formats", {}):
         raise ValueError(f"{path}: unrecognised index source format")
     spec = mapping["formats"][fmt]
-    stem = stem_of(path, mapping)
+    file_stem = stem_of(path, mapping)
 
-    canvas_el = _first(doc, spec["canvas"])
-    if canvas_el is None:
+    canvas_els = _select(doc, spec["canvas"])
+    if not canvas_els:
         raise ValueError(f"{path}: canvas element not found for format {fmt}")
-    if spec["canvas"].get("bboxTitle"):
-        cb = _title_bbox(canvas_el)
-        img_w, img_h = (cb[0] + cb[2], cb[1] + cb[3]) if cb else (0, 0)
-    else:
-        img_w = int(canvas_el.get(spec["canvas"]["width"].lstrip("@")) or 0)
-        img_h = int(canvas_el.get(spec["canvas"]["height"].lstrip("@")) or 0)
-    line_els = _select(doc, spec["line"])
-    word_els_of = lambda line_el: _select(line_el, spec["word"])  # noqa: E731
-
-    if not (img_w > 0 and img_h > 0):
-        raise ValueError(f"{path}: invalid canvas size {img_w}x{img_h}")
-
-    # Word texts via body <w facs> map when the mapping asks for facsLookup
-    facs_map: dict[str, str] = {}
-    word_text_spec = spec.get("word", {}).get("text")
-    if isinstance(word_text_spec, dict) and word_text_spec.get("facsLookup"):
-        bw = spec.get("bodyWord", {})
-        for w in _select(doc, bw):
-            facs = (_attr(w, bw.get("facsAttr", "facs")) or "").lstrip("#")
-            text = "".join(w.itertext()).strip() if not _is_bs4(w) else w.get_text().strip()
-            if facs and text:
-                facs_map[facs] = text
-
-    # Paragraph assignment per mapping's paragraph binding: TEI body <p>
-    # via word facs, or the nearest container ancestor (PAGE TextRegion,
-    # ALTO TextBlock, hOCR .ocr_par). Unassigned lines get singleton ids.
-    para_spec = spec.get("paragraph") or {}
-    facs_para: dict[str, str] = {}
-    if para_spec.get("source") == "bodyWords":
-        bw = spec.get("bodyWord", {})
-        para_counter = 0
-        para_tag = para_spec["path"][-1]
-        for p_el in _descendants(doc, para_tag):
-            facs_list = []
-            for desc in ([p_el] + list(p_el.iter())) if not _is_bs4(p_el) else p_el.find_all(True):
-                if _local(desc.name if _is_bs4(desc) else desc.tag) == "w":
-                    f = (_attr(desc, bw.get("facsAttr", "facs")) or "").lstrip("#")
-                    if f:
-                        facs_list.append(f)
-            if not facs_list:
-                continue
-            para_counter += 1
-            pid = _attr(p_el, "xml:id") or f"{stem}-para{para_counter:03d}"
-            for f in facs_list:
-                facs_para[f] = pid
-    container_para: dict = {}
-    if para_spec.get("ancestor") or para_spec.get("ancestorClass"):
-        if para_spec.get("ancestorClass"):
-            containers = list(doc.select(f".{para_spec['ancestorClass']}")) if _is_bs4(doc) else _css_select_simple(doc, f".{para_spec['ancestorClass']}")
-        else:
-            containers = _descendants(doc, para_spec["ancestor"])
-        for i, cel in enumerate(containers, start=1):
-            native = _attr(cel, "xml:id") or cel.get("id") or cel.get("ID") or ""
-            container_para[cel] = native or f"{stem}-para{i:03d}"
-
-    # ET elements have no parent pointers; index them once per document.
+    canvas_spec = spec["canvas"]
+    # Parent map for ET trees (no parent pointers), built once per document.
     _parent_map: dict = {}
     if not _is_bs4(doc):
         for _p in doc.iter():
@@ -514,111 +505,195 @@ def parse_document(path: Path, mapping: dict | None = None) -> dict:
     def _par(el):
         return el.parent if _is_bs4(el) else _parent_map.get(el)
 
-    def para_of(line_el, line_words, line_idx):
+    documents: list[dict] = []
+    seen_stems: set[str] = set()
+    for canvas_idx, canvas_el in enumerate(canvas_els, start=1):
+        if canvas_spec.get("bboxTitle"):
+            cb = _title_bbox(canvas_el)
+            img_w, img_h = (cb[0] + cb[2], cb[1] + cb[3]) if cb else (0, 0)
+        else:
+            img_w = int(canvas_el.get(canvas_spec["width"].lstrip("@")) or 0)
+            img_h = int(canvas_el.get(canvas_spec["height"].lstrip("@")) or 0)
+        if not (img_w > 0 and img_h > 0):
+            raise ValueError(f"{path}: invalid canvas size {img_w}x{img_h}")
+
+        # Stem rule: single-canvas files keep the historical filename stem;
+        # multi-canvas files must carry determinable canvas stems
+        # (canvas.stem extraction), unique within the file.
+        if len(canvas_els) == 1:
+            stem = file_stem
+        else:
+            stem_spec = canvas_spec.get("stem")
+            raw_stem = _extract_text(canvas_el, stem_spec, {}, "") if stem_spec else ""
+            stem = _normalize_canvas_stem(raw_stem, mapping) if raw_stem else ""
+            if not stem:
+                raise ValueError(f"{path}: canvas {canvas_idx} has no determinable stem (set canvas.stem in the mapping)")
+        if stem in seen_stems:
+            raise ValueError(f"{path}: duplicate canvas stem {stem!r}")
+        seen_stems.add(stem)
+        body_root = doc if len(canvas_els) == 1 else _facs_body_root(doc, canvas_el, spec, _parent_map)
+
+        line_els = _select(canvas_el, spec["line"])
+        word_els_of = lambda line_el: _select(line_el, spec["word"])  # noqa: E731
+
+        # Word texts via body <w facs> map when the mapping asks for facsLookup.
+        # Word ids are document-unique, so one map serves every canvas.
+        facs_map: dict[str, str] = {}
+        word_text_spec = spec.get("word", {}).get("text")
+        if isinstance(word_text_spec, dict) and word_text_spec.get("facsLookup"):
+            bw = spec.get("bodyWord", {})
+            for w in _select(doc, bw):
+                facs = (_attr(w, bw.get("facsAttr", "facs")) or "").lstrip("#")
+                text = "".join(w.itertext()).strip() if not _is_bs4(w) else w.get_text().strip()
+                if facs and text:
+                    facs_map[facs] = text
+
+        # Paragraph assignment per mapping's paragraph binding: TEI body <p>
+        # via word facs, or the nearest container ancestor (PAGE TextRegion,
+        # ALTO TextBlock, hOCR .ocr_par). Unassigned lines get singleton ids.
+        para_spec = spec.get("paragraph") or {}
+        facs_para: dict[str, str] = {}
         if para_spec.get("source") == "bodyWords":
-            for w in line_words:
-                if w["id"] in facs_para:
-                    return facs_para[w["id"]]
-            return f"{stem}-solo{line_idx:03d}"
-        target_tag = para_spec.get("ancestor")
-        target_class = para_spec.get("ancestorClass")
-        if not target_tag and not target_class:
-            return f"{stem}-solo{line_idx:03d}"
-        el = _par(line_el)
-        while el is not None:
-            hit = (_local(el.tag if not _is_bs4(el) else el.name) == target_tag) if target_tag else (
-                target_class in _class_tokens(el)
-            )
-            if hit:
-                if el in container_para:
-                    return container_para[el]
-                return f"{stem}-solo{line_idx:03d}"
-            el = _par(el)
-        return f"{stem}-solo{line_idx:03d}"
-
-    lines = []
-    seen_ids: set[str] = set()
-    word_counter = 0
-    for line_idx, line_el in enumerate(line_els, start=1):
-        native_line_id = _attr(line_el, spec["line"].get("id", "@id").lstrip("@")) or ""
-        line_id = native_line_id or f"{stem}-l{line_idx:03d}"
-        if line_id in seen_ids:
-            raise ValueError(f"{path}: duplicate line id {line_id}")
-        seen_ids.add(line_id)
-
-        words = []
-        for word_el in word_els_of(line_el):
-            word_counter += 1
-            native_wid = _attr(word_el, spec["word"].get("id", "@id").lstrip("@")) or ""
-            wid = native_wid or f"{stem}-w{word_counter:04d}"
-            if wid in seen_ids:
-                raise ValueError(f"{path}: duplicate word id {wid}")
-            seen_ids.add(wid)
-            if spec["word"].get("bboxTitle"):
-                wb = _title_bbox(word_el)
+            bw = spec.get("bodyWord", {})
+            para_counter = 0
+            para_tag = para_spec["path"][-1]
+            for p_el in _descendants(body_root, para_tag):
+                facs_list = []
+                for desc in ([p_el] + list(p_el.iter())) if not _is_bs4(p_el) else p_el.find_all(True):
+                    if _local(desc.name if _is_bs4(desc) else desc.tag) == "w":
+                        f = (_attr(desc, bw.get("facsAttr", "facs")) or "").lstrip("#")
+                        if f:
+                            facs_list.append(f)
+                if not facs_list:
+                    continue
+                para_counter += 1
+                pid = _attr(p_el, "xml:id") or f"{stem}-para{para_counter:03d}"
+                for f in facs_list:
+                    facs_para[f] = pid
+        container_para: dict = {}
+        if para_spec.get("ancestor") or para_spec.get("ancestorClass"):
+            if para_spec.get("ancestorClass"):
+                containers = list(canvas_el.select(f".{para_spec['ancestorClass']}")) if _is_bs4(canvas_el) else _css_select_simple(canvas_el, f".{para_spec['ancestorClass']}")
             else:
-                wb = _extract_points(word_el, spec["word"].get("points"))
-            wtext = _extract_text(word_el, spec["word"].get("text"), facs_map, wid)
-            words.append(
+                containers = _descendants(canvas_el, para_spec["ancestor"])
+            for i, cel in enumerate(containers, start=1):
+                native = _attr(cel, "xml:id") or cel.get("id") or cel.get("ID") or ""
+                container_para[cel] = native or f"{stem}-para{i:03d}"
+
+        def para_of(line_el, line_words, line_idx, _stem=stem, _facs_para=facs_para,
+                    _container_para=container_para, _para_spec=para_spec):
+            if _para_spec.get("source") == "bodyWords":
+                for w in line_words:
+                    if w["id"] in _facs_para:
+                        return _facs_para[w["id"]]
+                return f"{_stem}-solo{line_idx:03d}"
+            target_tag = _para_spec.get("ancestor")
+            target_class = _para_spec.get("ancestorClass")
+            if not target_tag and not target_class:
+                return f"{_stem}-solo{line_idx:03d}"
+            el = _par(line_el)
+            while el is not None:
+                hit = (_local(el.tag if not _is_bs4(el) else el.name) == target_tag) if target_tag else (
+                    target_class in _class_tokens(el)
+                )
+                if hit:
+                    if el in _container_para:
+                        return _container_para[el]
+                    return f"{_stem}-solo{line_idx:03d}"
+                el = _par(el)
+            return f"{_stem}-solo{line_idx:03d}"
+
+        lines = []
+        seen_ids: set[str] = set()
+        word_counter = 0
+        for line_idx, line_el in enumerate(line_els, start=1):
+            native_line_id = _attr(line_el, spec["line"].get("id", "@id").lstrip("@")) or ""
+            line_id = native_line_id or f"{stem}-l{line_idx:03d}"
+            if line_id in seen_ids:
+                raise ValueError(f"{path}: duplicate line id {line_id}")
+            seen_ids.add(line_id)
+
+            words = []
+            for word_el in word_els_of(line_el):
+                word_counter += 1
+                native_wid = _attr(word_el, spec["word"].get("id", "@id").lstrip("@")) or ""
+                wid = native_wid or f"{stem}-w{word_counter:04d}"
+                if wid in seen_ids:
+                    raise ValueError(f"{path}: duplicate word id {wid}")
+                seen_ids.add(wid)
+                if spec["word"].get("bboxTitle"):
+                    wb = _title_bbox(word_el)
+                else:
+                    wb = _extract_points(word_el, spec["word"].get("points"))
+                wtext = _extract_text(word_el, spec["word"].get("text"), facs_map, wid)
+                words.append(
+                    {
+                        "id": wid,
+                        "text": wtext,
+                        "region": _region(wb),
+                        "bbox": wb,
+                        "subtype": word_el.get("subtype", "") if hasattr(word_el, "get") else "",
+                        "native_id": native_wid,
+                    }
+                )
+
+            line_text_spec = spec["line"].get("text", "join-words")
+            if line_text_spec == "join-words":
+                text = " ".join(w["text"] for w in words if w["text"])
+            else:
+                text = _extract_text(line_el, line_text_spec, facs_map, line_id)
+                if not text:
+                    text = " ".join(w["text"] for w in words if w["text"])
+            if not text:
+                continue
+
+            if spec["line"].get("bboxTitle"):
+                lb = _title_bbox(line_el)
+            else:
+                lb = _extract_points(line_el, spec["line"].get("points"))
+            if lb is None and words:
+                boxes = [w["bbox"] for w in words if w["bbox"]]
+                if boxes:
+                    x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
+                    x1 = max(b[0] + b[2] for b in boxes); y1 = max(b[1] + b[3] for b in boxes)
+                    lb = (x0, y0, x1 - x0, y1 - y0)
+
+            lines.append(
                 {
-                    "id": wid,
-                    "text": wtext,
-                    "region": _region(wb),
-                    "bbox": wb,
-                    "subtype": word_el.get("subtype", "") if hasattr(word_el, "get") else "",
-                    "native_id": native_wid,
+                    "line_id": line_id,
+                    "para_id": para_of(line_el, words, line_idx),
+                    "text": text,
+                    "region": _region(lb),
+                    "bbox": lb,
+                    "native_id": native_line_id,
+                    "words": words,
                 }
             )
 
-        line_text_spec = spec["line"].get("text", "join-words")
-        if line_text_spec == "join-words":
-            text = " ".join(w["text"] for w in words if w["text"])
-        else:
-            text = _extract_text(line_el, line_text_spec, facs_map, line_id)
-            if not text:
-                text = " ".join(w["text"] for w in words if w["text"])
-        if not text:
-            continue
+        documents.append({
+            "stem": stem,
+            "doc": file_stem,
+            "format": fmt,
+            "img_w": img_w,
+            "img_h": img_h,
+            "source_file": path.name,
+            "lines": lines,
+            "_root": body_root,
+        })
+    return documents
 
-        if spec["line"].get("bboxTitle"):
-            lb = _title_bbox(line_el)
-        else:
-            lb = _extract_points(line_el, spec["line"].get("points"))
-        if lb is None and words:
-            boxes = [w["bbox"] for w in words if w["bbox"]]
-            if boxes:
-                x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
-                x1 = max(b[0] + b[2] for b in boxes); y1 = max(b[1] + b[3] for b in boxes)
-                lb = (x0, y0, x1 - x0, y1 - y0)
 
-        lines.append(
-            {
-                "line_id": line_id,
-                "para_id": para_of(line_el, words, line_idx),
-                "text": text,
-                "region": _region(lb),
-                "bbox": lb,
-                "native_id": native_line_id,
-                "words": words,
-            }
-        )
-
-    return {
-        "stem": stem,
-        "format": fmt,
-        "img_w": img_w,
-        "img_h": img_h,
-        "source_file": path.name,
-        "lines": lines,
-        "_root": doc,
-    }
+def parse_document(path: Path, mapping: dict | None = None) -> dict:
+    """Parse one source file into its first canvas record (back-compat)."""
+    docs = parse_documents(path, mapping)
+    return docs[0]
 
 
 def records_sidecar(parsed: dict) -> dict:
     """Serializable canonical records for <stem>.records.json."""
     return {
         "canvas": {"id": parsed["stem"], "width": parsed["img_w"], "height": parsed["img_h"]},
-        "source": {"format": parsed["format"], "file": parsed["source_file"]},
+        "source": {"format": parsed["format"], "file": parsed["source_file"], "doc": parsed.get("doc", parsed["stem"])},
         "lines": [
             {
                 "id": line["line_id"],
@@ -643,7 +718,7 @@ def records_sidecar(parsed: dict) -> dict:
 
 # ---------------------------------------------------------------- rendering
 
-def line_records(parsed: dict, facet_lines: list[dict], page: int | None = None) -> list[dict]:
+def line_records(parsed: dict, facet_lines: list[dict], page: int | None = None, doc: str | None = None) -> list[dict]:
     """Per-line render records (metas + facet spans) for staging pages."""
     stem = parsed["stem"]
     records = []
@@ -665,6 +740,8 @@ def line_records(parsed: dict, facet_lines: list[dict], page: int | None = None)
         }
         if page is not None:
             rec["page"] = page
+        if doc is not None:
+            rec["doc"] = doc
         records.append(rec)
     return records
 
@@ -715,6 +792,8 @@ def para_records(recs: list[dict]) -> list[dict]:
             }
         if "page" in first:
             para_rec["page"] = first["page"]
+        if "doc" in first:
+            para_rec["doc"] = first["doc"]
         out.append(para_rec)
     return out
 
@@ -732,6 +811,12 @@ def render_html(rec: dict) -> str:
         for key, values in rec.get("facets", {}).items()
         for value in values
     )
+    doc_spans = ""
+    if rec.get("doc") is not None:
+        doc_spans = (
+            f'  <span data-pagefind-meta="doc:{html_lib.escape(str(rec["doc"]), quote=True)}"></span>\n'
+            f'  <span data-pagefind-filter="doc" hidden>{html_lib.escape(str(rec["doc"]))}</span>\n'
+        )
     para_spans = ""
     if rec.get("is_para"):
         para_spans = (
@@ -750,7 +835,7 @@ def render_html(rec: dict) -> str:
 <body data-pagefind-body>
   <span data-pagefind-meta="stem:{stem}"></span>
   <span data-pagefind-meta="canvas:{canvas}"></span>
-{page_span}  <span data-pagefind-meta="imgw:{rec.get("img_w", 0)}"></span>
+{page_span}{doc_spans}  <span data-pagefind-meta="imgw:{rec.get("img_w", 0)}"></span>
   <span data-pagefind-meta="imgh:{rec.get("img_h", 0)}"></span>
   <span data-pagefind-meta="region:{region}"></span>
   <span data-pagefind-meta="words:{','.join(word_ids)}"></span>
@@ -764,96 +849,12 @@ def render_html(rec: dict) -> str:
 """
 
 
-def _normalize_order_stem(value: str, mapping: dict) -> str:
-    stem = re.split(r"[/\\]", value.strip())[-1]
-    if "." in stem:
-        stem = stem.rsplit(".", 1)[0]
-    patterns = (mapping or {}).get("stem") or {}
-    rx = patterns.get("stripPrefixRegex")
-    if rx:
-        stem = re.sub(rx, "", stem)
-    for suffix in patterns.get("stripSuffixes", []):
-        if stem.endswith(suffix):
-            stem = stem[: -len(suffix)]
-    return stem
-
-
-def _json_path_values(doc, expr: str) -> list[str]:
-    """Evaluate a tiny JSON path subset: dotted keys, `[*]`, `[n]`."""
-    current = [doc]
-    for segment in expr.split("."):
-        if not segment:
-            continue
-        m = re.fullmatch(r"([^\[\]]+)?(?:\[(\*|\d+)\])?", segment)
-        if not m:
-            raise ValueError(f"unsupported json path segment: {segment!r} in {expr!r}")
-        key, index = m.group(1), m.group(2)
-        nxt = []
-        for node in current:
-            val = node.get(key) if key and isinstance(node, dict) else node
-            if index == "*":
-                if isinstance(val, list):
-                    nxt.extend(val)
-            elif index is not None:
-                if isinstance(val, list) and len(val) > int(index):
-                    nxt.append(val[int(index)])
-            else:
-                nxt.append(val)
-        current = nxt
-    return [str(v) for v in current if v is not None and str(v) != ""]
-
-
-def derive_page_order(path: Path, mapping: dict | None = None) -> dict[str, int]:
-    """Derive 1-based page numbers from an order document.
-
-    The document kind is determined by the mapping's ``pageOrder:``
-    bindings (XML/HTML formats via the usual detect conditions, plus a
-    ``manifest`` JSON binding). Stems are extracted with the binding's
-    ``stem`` spec (same mini-language as word text) and normalized with
-    the mapping ``stem:`` patterns. Raises ValueError on unrecognised
-    documents, empty extractions, or duplicate stems.
-    """
-    mapping = mapping or load_index_mapping()
-    bindings = mapping.get("pageOrder") or {}
-    path = Path(path)
-    suffix = path.suffix.lower()
-
-    raw_stems: list[str] = []
-    if suffix == ".json":
-        binding = bindings.get("manifest")
-        if not binding or "json" not in binding:
-            raise ValueError(f"{path}: no pageOrder.manifest binding in mapping")
-        doc = json.loads(path.read_text())
-        raw_stems = _json_path_values(doc, binding["json"])
-    elif suffix in SOURCE_SUFFIXES:
-        try:
-            tree = _load_tree(path)
-        except Exception as e:
-            raise ValueError(f"{path}: cannot parse page order document: {e}")
-        fmt = _detect_on_tree(tree, mapping)
-        binding = bindings.get(fmt) if fmt else None
-        if binding is None:
-            raise ValueError(f"{path}: unrecognised page order document format")
-        elements = _select(tree, binding)
-        for el in elements:
-            raw = _extract_text(el, binding.get("stem"), {}, "")
-            if not raw:
-                raise ValueError(f"{path}: pageOrder element without stem ({binding.get('stem')})")
-            raw_stems.append(raw)
-    else:
-        raise ValueError(f"{path}: unsupported page order document (expected XML/HTML/JSON)")
-
-    order: dict[str, int] = {}
-    for i, raw in enumerate(raw_stems, start=1):
-        stem = _normalize_order_stem(raw, mapping)
-        if not stem:
-            raise ValueError(f"{path}: empty stem derived from {raw!r}")
-        if stem in order:
-            raise ValueError(f"{path}: duplicate stem in page order: {stem}")
-        order[stem] = i
-    if not order:
-        raise ValueError(f"{path}: page order document yielded no pages")
-    return order
+def _doc_id_for(path: Path, source_dir: Path) -> str:
+    """Document identity: entry-relative path without extension (posix)."""
+    rel = path.relative_to(source_dir).as_posix()
+    if "." in rel.rsplit("/", 1)[-1]:
+        rel = rel.rsplit(".", 1)[0]
+    return rel
 
 
 def segment_sources(entries, output_dir: str | None = None, entities_alias_maps: dict | None = None):
@@ -861,13 +862,20 @@ def segment_sources(entries, output_dir: str | None = None, entities_alias_maps:
 
     entries: normalized sources entries [{dir, mapping, records}, ...].
     Returns a list of (relative_path, filepath_str, html) tuples in
-    deterministic order (mapping precedence by stem, then path), with
-    duplicate stems resolved by format precedence. Per-file failures
-    are logged and skipped; missing dirs raise.
+    deterministic order — (entry index, sorted file path, in-document
+    canvas order). Canvases are keyed by (document, stem): the same
+    canvas stem in different documents does not collide. Every canvas
+    carries a `doc` meta/filter (its document identity) and a 1-based
+    `page` meta equal to its canvas enumeration *within its document*.
+    Per-file failures are logged and skipped; missing dirs raise.
     """
     from indexer.facets import extract_facets
 
-    candidates: dict[str, tuple[int, int, Path, dict]] = {}
+    # Candidate canvases keyed by (doc, stem). Discovery parses each file
+    # (multi-canvas files contribute one candidate per canvas); format
+    # precedence resolves only true (doc, stem) duplicates.
+    candidates: dict[tuple[str, str], tuple] = {}
+    file_order: list[tuple[int, str]] = []  # (entry_idx, path str) first-seen order
     for entry_idx, entry in enumerate(entries):
         source_dir = Path(entry["dir"])
         if not source_dir.is_dir():
@@ -883,35 +891,69 @@ def segment_sources(entries, output_dir: str | None = None, entities_alias_maps:
             if fmt is None:
                 log.warning(f"skipping unrecognised source format: {path}")
                 continue
-            stem = stem_of(path, mapping)
             rank = precedence.index(fmt) if fmt in precedence else len(precedence)
-            key = (rank, entry_idx)
-            if stem not in candidates or key < candidates[stem][:2]:
-                candidates[stem] = (rank, entry_idx, path, mapping)
+            try:
+                docs = parse_documents(path, mapping)
+            except ValueError as e:
+                log.warning(f"skipping unparseable source {path}: {e}")
+                continue
+            doc_id = _doc_id_for(path, source_dir)
+            file_key = (entry_idx, str(path))
+            if file_key not in file_order:
+                file_order.append(file_key)
+            for doc_idx, parsed in enumerate(docs):
+                parsed = {**parsed, "doc": doc_id}
+                key = (doc_id, parsed["stem"])
+                ckey = (rank, entry_idx)
+                cur = candidates.get(key)
+                if cur is None or ckey < cur[0]:
+                    candidates[key] = (ckey, file_key, doc_idx, path, mapping, parsed)
 
-    stems_sorted = sorted(candidates.items(), key=lambda kv: kv[0])
-    # All entries may carry different mappings; facets/record writing uses
-    # the per-stem winning entry's mapping.
-    parsed_by_stem: dict[str, dict] = {}
-    doc_roots: dict[str, object] = {}
-    records_flags: dict[str, bool] = {}
-    mappings: dict[str, dict] = {}
-    for stem, (_rank, entry_idx, path, mapping) in stems_sorted:
-        parsed = parse_document(path, mapping)
-        parsed_by_stem[stem] = parsed
-        doc_roots[stem] = parsed["_root"]
-        mappings[stem] = mapping
-        records_flags[stem] = bool(entries[entry_idx].get("records"))
+    # Resolve winners kept in (entry, file, in-doc) order.
+    def _sort_key(item):
+        (doc_id, stem), (_key, file_key, doc_idx, _path, _mapping, _parsed) = item
+        return (file_key, doc_idx, stem)
 
-    # Facets per stem (mappings are normally identical across entries;
-    # extract with the first stem's mapping entities/extraction spec).
-    facets_by_stem: dict[str, list[dict]] = {}
-    if parsed_by_stem:
+    ordered = sorted(candidates.items(), key=_sort_key)
+
+    # Collision detection on the emitted (prefix, stem): same-stem
+    # canvases from different documents in the same directory would
+    # share staging URLs and records paths. Colliding (prefix, stem)
+    # groups are namespaced under their doc id; everything else keeps
+    # today's paths unchanged.
+    def _prefix_for(entry_idx, path):
+        rel_dir = path.parent.relative_to(Path(entries[entry_idx]["dir"])).as_posix()
+        return "" if rel_dir == "." else f"{rel_dir}/"
+
+    group_counts: dict[tuple[str, str], int] = {}
+    for (doc_id, stem), (_key, _file_key, _doc_idx, path, _mapping, _parsed) in ordered:
+        gkey = (_prefix_for(_key[1], path), stem)
+        group_counts[gkey] = group_counts.get(gkey, 0) + 1
+    colliding = {g for g, n in group_counts.items() if n > 1}
+
+    # Facets keyed by (doc, stem) over ordered winners. extract_facets is
+    # stem-keyed, so run it per document group and merge (equivalent:
+    # word-id lookups are already scoped by stem_hint per document).
+    facets_by_key: dict[tuple[str, str], list[dict]] = {}
+    records_flags: dict[tuple[str, str], bool] = {}
+    mappings: dict[tuple[str, str], dict] = {}
+    for (doc_id, stem), (_key, _file_key, _doc_idx, _path, mapping, _parsed) in ordered:
+        ckey = (doc_id, stem)
+        mappings[ckey] = mapping
+        records_flags[ckey] = bool(entries[_key[1]].get("records"))
+    if ordered:
+        by_doc: dict[str, dict[str, dict]] = {}
+        roots_by_doc: dict[str, dict[str, object]] = {}
+        for (doc_id, stem), (_key, _file_key, _doc_idx, _path, _mapping, parsed) in ordered:
+            by_doc.setdefault(doc_id, {})[stem] = parsed
+            roots_by_doc.setdefault(doc_id, {})[stem] = parsed["_root"]
         any_mapping = next(iter(mappings.values()))
-        facets_all, _stats = extract_facets(parsed_by_stem, doc_roots, any_mapping)
-        facets_by_stem = facets_all
+        for doc_id, doc_parsed in by_doc.items():
+            facets_all, _stats = extract_facets(doc_parsed, roots_by_doc[doc_id], any_mapping)
+            for stem, stem_facets in facets_all.items():
+                facets_by_key[(doc_id, stem)] = stem_facets
         if entities_alias_maps:
-            for stem_facets in facets_by_stem.values():
+            for stem_facets in facets_by_key.values():
                 for line_facets in stem_facets:
                     for key, amap in entities_alias_maps.items():
                         if key in line_facets:
@@ -924,27 +966,24 @@ def segment_sources(entries, output_dir: str | None = None, entities_alias_maps:
         records_dir = None
 
     pages: list[tuple[str, str, str]] = []
-    order_maps: dict[int, dict[str, int]] = {}
-    for stem, (_rank, entry_idx, path, _mapping) in stems_sorted:
-        parsed = parsed_by_stem[stem]
-        if records_dir is not None and records_flags.get(stem):
-            (records_dir / f"{stem}.json").write_text(
+    doc_page_counter: dict[str, int] = {}
+    for (doc_id, stem), (_key, _file_key, _doc_idx, path, _mapping, parsed) in ordered:
+        ckey = (doc_id, stem)
+        doc_page_counter[doc_id] = doc_page_counter.get(doc_id, 0) + 1
+        page_no = doc_page_counter[doc_id]
+        entry_idx = _key[1]
+        rel_dir = path.parent.relative_to(Path(entries[entry_idx]["dir"])).as_posix()
+        prefix = "" if rel_dir == "." else f"{rel_dir}/"
+        if (prefix, stem) in colliding:
+            prefix = f"{doc_id}/"
+        if records_dir is not None and records_flags.get(ckey):
+            rec_path = records_dir / f"{prefix}{stem}.json"
+            rec_path.parent.mkdir(parents=True, exist_ok=True)
+            rec_path.write_text(
                 json.dumps(records_sidecar(parsed), ensure_ascii=False, indent=1) + "\n",
                 encoding="utf-8",
             )
-        page_no = None
-        order_from = entries[entry_idx].get("pageOrderFrom")
-        if order_from:
-            if entry_idx not in order_maps:
-                order_maps[entry_idx] = derive_page_order(Path(order_from), mappings[stem])
-            omap = order_maps[entry_idx]
-            if stem not in omap:
-                raise ValueError(
-                    f"{path}: stem '{stem}' not in page order document {order_from}")
-            page_no = omap[stem]
-        recs = line_records(parsed, facets_by_stem.get(stem, [{}] * len(parsed["lines"])), page=page_no)
-        rel_dir = path.parent.relative_to(Path(entries[entry_idx]["dir"])).as_posix()
-        prefix = "" if rel_dir == "." else f"{rel_dir}/"
+        recs = line_records(parsed, facets_by_key.get(ckey, [{}] * len(parsed["lines"])), page=page_no, doc=doc_id)
         for i, rec in enumerate(recs, start=1):
             name = f"{stem}_l{i:03d}.html"
             pages.append((f"{prefix}{name}", str(path), render_html(rec)))
@@ -952,3 +991,4 @@ def segment_sources(entries, output_dir: str | None = None, entities_alias_maps:
             name = f"{stem}_p{j:03d}.html"
             pages.append((f"{prefix}{name}", str(path), render_html(prec)))
     return pages
+

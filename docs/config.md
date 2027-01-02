@@ -19,7 +19,7 @@ A single-index config consists of four main sections:
 | `content` | Defines rules to exclude files based on their raw text content (e.g., redirect pages). |
 | `index` | The core mapping of CSS selectors to Pagefind attributes (`meta`, `filter`, `weight`, etc.) and enrichment functions. |
 | `pagefind` | (Optional) Pagefind service options passed through to the Pagefind binary (e.g. `max_fragments`, `keep_index_url`). See [The `pagefind` Section](#the-pagefind-section-optional). |
-| `sources` | (Optional) Generic XML/HTML source segmentation (TEI/PAGE/ALTO/hOCR) whose pages are indexed alongside the HTML files. See [Sources (TEI/PAGE/ALTO/hOCR)](#sources-teipagealtohocr-optional). |
+| `sources` | (Optional) Generic XML/HTML source segmentation (TEI/PAGE/ALTO/hOCR) whose pages are indexed alongside the HTML files — or alone, for sources-only indexes (see [Sources-only indexes](#sources-teipagealtohocr-optional)). |
 | `facets` | (Optional) Opt-in `facets.json` sidecar export. See [Sources (TEI/PAGE/ALTO/hOCR)](#sources-teipagealtohocr-optional). |
 
 ---
@@ -219,7 +219,13 @@ Rules:
 In addition to HTML files, an index may segment TEI, PAGE (Transkribus),
 ALTO, or hOCR sources into per-line (and per-paragraph) search pages that
 are indexed alongside the regular HTML pages — generated in memory and fed
-straight to Pagefind, with no intermediate files:
+straight to Pagefind, with no intermediate files. An index may also omit
+`files:`/`content:`/`index:` entirely and consist of `sources:` alone
+**(sources-only index)**: no HTML scan runs, `-s/--source` is ignored,
+and the output directory must be given explicitly via `-o/--output`
+(there is no `files.source` to default from). The relaxation is
+all-or-nothing — if any of `files:`/`content:`/`index:` is present, the
+historical validation applies unchanged:
 
 ```yaml
 sources:
@@ -243,7 +249,8 @@ facets:
   format binds into).
 * **Pages generated:** one search page per text line (`<stem>_l<nnn>.html`)
   carrying `data-pagefind-meta` (`region`, `words`, positional
-  `wordxywh`/`wordtexts`) and `data-pagefind-filter` facet spans, plus one
+  `wordxywh`/`wordtexts`, document `doc`, per-document `page`) and
+  `data-pagefind-filter` facet spans (including a `doc` filter), plus one
   per multi-line paragraph (`<stem>_p<nnn>.html`, union bbox, merged metas)
   so phrases spanning a line break — including hyphenated words — are
   findable. Consumers must deduplicate line vs. paragraph results
@@ -267,16 +274,26 @@ facets:
 * **`facets.sidecar: true`** writes `<output>/facets.json` — distinct
   facet values with per-page counts (plus authority fields where linked)
   for custom search UIs. Counts are per generated/preprocessed page.
-* **Page numbers (optional):** a sources entry may set
-  `pageOrderFrom: <path>` pointing at an order document — a combined
-  TEI/PAGE/ALTO document (per-page elements in order, stems from their
-  page-file references), an hOCR file (`.ocr_page` elements in order), or
-  an IIIF Presentation manifest (canvases in order). The ordered stems are
-  derived through the mapping's `pageOrder:` bindings (no per-format
-  code), and segmented pages then carry a 1-based `page` meta. When
-  configured, every stem must appear in the order document — an unlisted
-  stem aborts that entry's segmentation with an error. Without
-  `pageOrderFrom`, no `page` meta is emitted (pages unchanged).
+* **Multi-canvas documents & page numbers:** a source file may contain
+  several canvases (multiple TEI `<surface>` elements, several PAGE/ALTO
+  `<Page>` elements, or multiple `.ocr_page` blocks in one hOCR file) —
+  each canvas becomes its own record set with its own stem, dimensions,
+  and lines, in document order. Single-canvas files keep their filename
+  stem; multi-canvas files derive per-canvas stems from the mapping's
+  `canvas.stem` extraction spec (normalized like filename stems) and
+  must yield unique, determinable stems within their document. Every
+  segmented page carries a 1-based `page` meta equal to its canvas's
+  enumeration *within its document* (restarting per file).
+* **Document identity (`doc`):** each source file is a document whose id
+  is its entry-relative path without extension (e.g. `sub/docA`,
+  `kundenbuch.tei`). Pages carry it as `doc` meta and a `doc` filter
+  (so results can be drilled down / filtered per document; it also
+  appears in `facets.json` counts), and records sidecars carry
+  `source.doc` alongside `source.file`. Canvas stems only need to be
+  unique *within* a document: same-stem canvases in different documents
+  that would collide on staging URL / records path are namespaced under
+  their doc id (`<doc>/<stem>_l<nnn>.html`), while non-colliding
+  corpora keep flat paths.
 * **Duplicate stems across formats/entries resolve by the mapping's
   `precedence:` order. Without a `sources:` section nothing changes; the
   segmenter does not run.

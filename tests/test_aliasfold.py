@@ -45,7 +45,7 @@ def test_segmented_spans_folded_with_table(tmp_path):
     (src / "001_alias.xml").write_text(TEI_ENTITY, encoding="utf-8")
     _auth, amap = _load_entities_table(str(_write_entities(tmp_path)))
     pages = segment_sources(
-        [{"dir": str(src), "mapping": None, "pageOrderFrom": None, "records": False, "exclude": []}],
+        [{"dir": str(src), "mapping": None, "records": False, "exclude": []}],
         entities_alias_maps=amap,
     )
     html = pages[0][2]
@@ -58,7 +58,7 @@ def test_segmented_spans_raw_without_table(tmp_path):
     src.mkdir()
     (src / "001_alias.xml").write_text(TEI_ENTITY, encoding="utf-8")
     pages = segment_sources(
-        [{"dir": str(src), "mapping": None, "pageOrderFrom": None, "records": False, "exclude": []}],
+        [{"dir": str(src), "mapping": None, "records": False, "exclude": []}],
     )
     assert 'data-pagefind-filter="place" hidden>Wgd<' in pages[0][2]
 

@@ -1,80 +1,236 @@
 {
  "pages": [
   {
-   "relativePath": "page-words_l001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,80\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:100,110,200,60;320,110,240,60;580,110,300,60\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world</p>\n</body>\n</html>\n"
-  },
-  {
-   "relativePath": "page-words_l002.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,220,600,70\"></span>\n  <span data-pagefind-meta=\"words:\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:\"></span>\n  \n  <h1>page-words</h1>\n  <p>Darlingerode handwritten</p>\n</body>\n</html>\n"
-  },
-  {
-   "relativePath": "page-words_p001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – region_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,190\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  <span data-pagefind-meta=\"para:region_1\"></span>\n  <span data-pagefind-meta=\"lines:line_1,line_2\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world Darlingerode handwritten</p>\n</body>\n</html>\n"
-  },
-  {
    "relativePath": "page001_l001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,1496,199\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr.</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,1496,199\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr.</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l002.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l002</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1278,2229,242\"></span>\n  <span data-pagefind-meta=\"words:p001-w005,p001-w007,p001-w008,p001-w009,p001-w010\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l002</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1278,2229,242\"></span>\n  <span data-pagefind-meta=\"words:p001-w005,p001-w007,p001-w008,p001-w009,p001-w010\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l003.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l003</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:2117,1534,839,117\"></span>\n  <span data-pagefind-meta=\"words:p001-w011,p001-w012\"></span>\n  <span data-pagefind-meta=\"wordxywh:2117,1534,243,108;2364,1534,592,117\"></span>\n  <span data-pagefind-meta=\"wordtexts:3701|Darlingerode\"></span>\n  \n  <h1>page001</h1>\n  <p>3701 Darlingerode</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l003</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:2117,1534,839,117\"></span>\n  <span data-pagefind-meta=\"words:p001-w011,p001-w012\"></span>\n  <span data-pagefind-meta=\"wordxywh:2117,1534,243,108;2364,1534,592,117\"></span>\n  <span data-pagefind-meta=\"wordtexts:3701|Darlingerode\"></span>\n  \n  <h1>page001</h1>\n  <p>3701 Darlingerode</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l004.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l004</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1614,2321,331\"></span>\n  <span data-pagefind-meta=\"words:p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l004</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1614,2321,331\"></span>\n  <span data-pagefind-meta=\"words:p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l005.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l005</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1894,1166,321\"></span>\n  <span data-pagefind-meta=\"words:p001-w022,p001-w023\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2010,350,89;1203,1894,634,321\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift:|Ilsenbg\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift: Ilsenbg</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l005</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,1894,1166,321\"></span>\n  <span data-pagefind-meta=\"words:p001-w022,p001-w023\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2010,350,89;1203,1894,634,321\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift:|Ilsenbg\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift: Ilsenbg</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l006.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l006</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2159,1316,206\"></span>\n  <span data-pagefind-meta=\"words:p001-w024,p001-w025\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2229,649,84;1669,2159,318,206\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:|252\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer: 252</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l006</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2159,1316,206\"></span>\n  <span data-pagefind-meta=\"words:p001-w024,p001-w025\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2229,649,84;1669,2159,318,206\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:|252\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer: 252</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l007.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l007</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,2435,2145,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Abt. Handel und Versorgung des Rates des</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l007</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,2435,2145,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Abt. Handel und Versorgung des Rates des</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l008.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l008</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2537,1082,289\"></span>\n  <span data-pagefind-meta=\"words:p001-w035,p001-w036\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2547,308,84;1366,2537,387,289\"></span>\n  <span data-pagefind-meta=\"wordtexts:Kreises:|Wgd.\"></span>\n  \n  <h1>page001</h1>\n  <p>Kreises: Wgd.</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l008</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2537,1082,289\"></span>\n  <span data-pagefind-meta=\"words:p001-w035,p001-w036\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2547,308,84;1366,2537,387,289\"></span>\n  <span data-pagefind-meta=\"wordtexts:Kreises:|Wgd.\"></span>\n  \n  <h1>page001</h1>\n  <p>Kreises: Wgd.</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l009.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l009</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"words:p001-w037\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l009</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"words:p001-w037\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,2859,649,84\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l010.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l010</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,3064,1768,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w038,p001-w039,p001-w040\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,3069,331,84;1021,3069,145,79;1175,3064,1264,98\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Arbeiter-und-Bauern-Inspektion:\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Arbeiter-und-Bauern-Inspektion:</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l010</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:671,3064,1768,98\"></span>\n  <span data-pagefind-meta=\"words:p001-w038,p001-w039,p001-w040\"></span>\n  <span data-pagefind-meta=\"wordxywh:671,3069,331,84;1021,3069,145,79;1175,3064,1264,98\"></span>\n  <span data-pagefind-meta=\"wordtexts:Anschrift|der|Arbeiter-und-Bauern-Inspektion:\"></span>\n  \n  <h1>page001</h1>\n  <p>Anschrift der Arbeiter-und-Bauern-Inspektion:</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_l011.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l011</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"words:p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – p001-l011</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"words:p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Telefonnummer:\"></span>\n  \n  <h1>page001</h1>\n  <p>Telefonnummer:</p>\n</body>\n</html>\n"
   },
   {
    "relativePath": "page001_p001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – page001-para001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,2325,2441\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003,p001-w005,p001-w007,p001-w008,p001-w009,p001-w010,p001-w011,p001-w012,p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021,p001-w022,p001-w023,p001-w024,p001-w025,p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034,p001-w035,p001-w036,p001-w037,p001-w038,p001-w039,p001-w040,p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89;667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145;2117,1534,243,108;2364,1534,592,117;671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99;671,2010,350,89;1203,1894,634,321;671,2229,649,84;1669,2159,318,206;667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80;671,2547,308,84;1366,2537,387,289;671,2859,649,84;671,3069,331,84;1021,3069,145,79;1175,3064,1264,98;676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.|Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330|3701|Darlingerode|Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022|Anschrift:|Ilsenbg|Telefonnummer:|252|Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des|Kreises:|Wgd.|Telefonnummer:|Anschrift|der|Arbeiter-und-Bauern-Inspektion:|Telefonnummer:\"></span>\n  <span data-pagefind-meta=\"para:page001-para001\"></span>\n  <span data-pagefind-meta=\"lines:p001-l001,p001-l002,p001-l003,p001-l004,p001-l005,p001-l006,p001-l007,p001-l008,p001-l009,p001-l010,p001-l011\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr. Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330 3701 Darlingerode Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022 Anschrift: Ilsenbg Telefonnummer: 252 Anschrift der Abt. Handel und Versorgung des Rates des Kreises: Wgd. Telefonnummer: Anschrift der Arbeiter-und-Bauern-Inspektion: Telefonnummer:</p>\n</body>\n</html>\n"
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page001 – page001-para001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page001\"></span>\n  <span data-pagefind-meta=\"canvas:page001\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:001_page001\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>001_page001</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:667,1094,2325,2441\"></span>\n  <span data-pagefind-meta=\"words:p001-w001,p001-w002,p001-w003,p001-w005,p001-w007,p001-w008,p001-w009,p001-w010,p001-w011,p001-w012,p001-w013,p001-w014,p001-w015,p001-w016,p001-w017,p001-w018,p001-w019,p001-w020,p001-w021,p001-w022,p001-w023,p001-w024,p001-w025,p001-w026,p001-w027,p001-w028,p001-w029,p001-w030,p001-w031,p001-w032,p001-w033,p001-w034,p001-w035,p001-w036,p001-w037,p001-w038,p001-w039,p001-w040,p001-w041\"></span>\n  <span data-pagefind-meta=\"wordxywh:667,1194,247,89;923,1189,154,94;1077,1189,271,89;667,1404,905,102;2113,1278,301,144;2127,1446,474,74;2430,1292,159,131;2603,1278,293,145;2117,1534,243,108;2364,1534,592,117;671,1628,234,74;928,1623,144,79;1086,1618,262,89;1217,1684,606,261;1357,1614,163,98;1530,1614,732,102;2123,1680,138,100;2262,1665,522,117;2804,1667,188,99;671,2010,350,89;1203,1894,634,321;671,2229,649,84;1669,2159,318,206;667,2439,335,84;1007,2435,154,93;1156,2435,168,93;1334,2439,298,89;1637,2435,172,93;1805,2444,452,89;2280,2439,145,80;2444,2444,210,75;2668,2439,144,80;671,2547,308,84;1366,2537,387,289;671,2859,649,84;671,3069,331,84;1021,3069,145,79;1175,3064,1264,98;676,3465,639,70\"></span>\n  <span data-pagefind-meta=\"wordtexts:Name|des|Vst.-Ltr.|Anschrift/Verkaufsstelle|0720|Kaufhalle|69|0330|3701|Darlingerode|Name|des|Leiters|Schmidt|des|Handelsbetriebes;|Tel.|Wernigerode|3022|Anschrift:|Ilsenbg|Telefonnummer:|252|Anschrift|der|Abt.|Handel|und|Versorgung|des|Rates|des|Kreises:|Wgd.|Telefonnummer:|Anschrift|der|Arbeiter-und-Bauern-Inspektion:|Telefonnummer:\"></span>\n  <span data-pagefind-meta=\"para:page001-para001\"></span>\n  <span data-pagefind-meta=\"lines:p001-l001,p001-l002,p001-l003,p001-l004,p001-l005,p001-l006,p001-l007,p001-l008,p001-l009,p001-l010,p001-l011\"></span>\n  \n  <h1>page001</h1>\n  <p>Name des Vst.-Ltr. Anschrift/Verkaufsstelle 0720 Kaufhalle 69 0330 3701 Darlingerode Name des Leiters Schmidt des Handelsbetriebes; Tel. Wernigerode 3022 Anschrift: Ilsenbg Telefonnummer: 252 Anschrift der Abt. Handel und Versorgung des Rates des Kreises: Wgd. Telefonnummer: Anschrift der Arbeiter-und-Bauern-Inspektion: Telefonnummer:</p>\n</body>\n</html>\n"
   },
   {
-   "relativePath": "sample_l001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,60\"></span>\n  <span data-pagefind-meta=\"words:w1,w2\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture</p>\n</body>\n</html>\n"
+   "relativePath": "alpha_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>alpha – a-l001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:alpha\"></span>\n  <span data-pagefind-meta=\"canvas:alpha\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:multi.tei\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>multi.tei</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:10,10,490,50\"></span>\n  <span data-pagefind-meta=\"words:a-w001\"></span>\n  <span data-pagefind-meta=\"wordxywh:10,10,190,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Alpha\"></span>\n  \n  <h1>alpha</h1>\n  <p>Alpha</p>\n</body>\n</html>\n"
   },
   {
-   "relativePath": "sample_l002.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,160,720,60\"></span>\n  <span data-pagefind-meta=\"words:w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Darlingerode\"></span>\n  \n  <h1>sample</h1>\n  <p>Darlingerode</p>\n</body>\n</html>\n"
+   "relativePath": "alpha_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>alpha – a-l002</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:alpha\"></span>\n  <span data-pagefind-meta=\"canvas:alpha\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:multi.tei\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>multi.tei</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:10,80,490,50\"></span>\n  <span data-pagefind-meta=\"words:a-w002\"></span>\n  <span data-pagefind-meta=\"wordxywh:10,80,190,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Darlingerode\"></span>\n    <span data-pagefind-filter=\"place\" hidden>Darlingerode</span>\n  <h1>alpha</h1>\n  <p>Darlingerode</p>\n</body>\n</html>\n"
   },
   {
-   "relativePath": "sample_p001.html",
-   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – block1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,160\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50;40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|Darlingerode\"></span>\n  <span data-pagefind-meta=\"para:block1\"></span>\n  <span data-pagefind-meta=\"lines:l1,l2\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture Darlingerode</p>\n</body>\n</html>\n"
+   "relativePath": "alpha_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>alpha – alpha-para001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:alpha\"></span>\n  <span data-pagefind-meta=\"canvas:alpha\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:multi.tei\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>multi.tei</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:10,10,490,120\"></span>\n  <span data-pagefind-meta=\"words:a-w001,a-w002\"></span>\n  <span data-pagefind-meta=\"wordxywh:10,10,190,50;10,80,190,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Alpha|Darlingerode\"></span>\n  <span data-pagefind-meta=\"para:alpha-para001\"></span>\n  <span data-pagefind-meta=\"lines:a-l001,a-l002\"></span>\n    <span data-pagefind-filter=\"place\" hidden>Darlingerode</span>\n  <h1>alpha</h1>\n  <p>Alpha Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "beta_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>beta – b-l001</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:beta\"></span>\n  <span data-pagefind-meta=\"canvas:beta\"></span>\n  <span data-pagefind-meta=\"page:2\"></span>\n  <span data-pagefind-meta=\"doc:multi.tei\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>multi.tei</span>\n  <span data-pagefind-meta=\"imgw:1200\"></span>\n  <span data-pagefind-meta=\"imgh:1500\"></span>\n  <span data-pagefind-meta=\"region:20,20,580,60\"></span>\n  <span data-pagefind-meta=\"words:b-w001\"></span>\n  <span data-pagefind-meta=\"wordxywh:20,20,280,60\"></span>\n  <span data-pagefind-meta=\"wordtexts:Beta\"></span>\n  \n  <h1>beta</h1>\n  <p>Beta</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page-words_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:page-words\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>page-words</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,80\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:100,110,200,60;320,110,240,60;580,110,300,60\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page-words_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – line_2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:page-words\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>page-words</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,220,600,70\"></span>\n  <span data-pagefind-meta=\"words:\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:\"></span>\n  \n  <h1>page-words</h1>\n  <p>Darlingerode handwritten</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "page-words_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>page-words – region_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:page-words\"></span>\n  <span data-pagefind-meta=\"canvas:page-words\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:page-words\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>page-words</span>\n  <span data-pagefind-meta=\"imgw:3199\"></span>\n  <span data-pagefind-meta=\"imgh:4776\"></span>\n  <span data-pagefind-meta=\"region:100,100,800,190\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|world\"></span>\n  <span data-pagefind-meta=\"para:region_1\"></span>\n  <span data-pagefind-meta=\"lines:line_1,line_2\"></span>\n  \n  <h1>page-words</h1>\n  <p>Hello fixture world Darlingerode handwritten</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample.alto/sample_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample.alto\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample.alto</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,60\"></span>\n  <span data-pagefind-meta=\"words:w1,w2\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample.alto/sample_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – l2</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample.alto\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample.alto</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,160,720,60\"></span>\n  <span data-pagefind-meta=\"words:w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Darlingerode\"></span>\n  \n  <h1>sample</h1>\n  <p>Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample.alto/sample_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – block1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample.alto\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample.alto</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,160\"></span>\n  <span data-pagefind-meta=\"words:w1,w2,w3\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50;40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|Darlingerode\"></span>\n  <span data-pagefind-meta=\"para:block1\"></span>\n  <span data-pagefind-meta=\"lines:l1,l2\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample/sample_l001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – line_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,60\"></span>\n  <span data-pagefind-meta=\"words:word_1,sample-w0002\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample/sample_l002.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – sample-l002</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,160,720,60\"></span>\n  <span data-pagefind-meta=\"words:sample-w0003\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Darlingerode\"></span>\n  \n  <h1>sample</h1>\n  <p>Darlingerode</p>\n</body>\n</html>\n"
+  },
+  {
+   "relativePath": "sample/sample_p001.html",
+   "content": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>sample – par_1</title>\n</head>\n<body data-pagefind-body>\n  <span data-pagefind-meta=\"stem:sample\"></span>\n  <span data-pagefind-meta=\"canvas:sample\"></span>\n  <span data-pagefind-meta=\"page:1\"></span>\n  <span data-pagefind-meta=\"doc:sample\"></span>\n  <span data-pagefind-filter=\"doc\" hidden>sample</span>\n  <span data-pagefind-meta=\"imgw:1000\"></span>\n  <span data-pagefind-meta=\"imgh:1400\"></span>\n  <span data-pagefind-meta=\"region:40,60,760,160\"></span>\n  <span data-pagefind-meta=\"words:word_1,sample-w0002,sample-w0003\"></span>\n  <span data-pagefind-meta=\"wordxywh:40,60,160,50;220,60,210,50;40,160,260,50\"></span>\n  <span data-pagefind-meta=\"wordtexts:Hello|fixture|Darlingerode\"></span>\n  <span data-pagefind-meta=\"para:par_1\"></span>\n  <span data-pagefind-meta=\"lines:line_1,sample-l002\"></span>\n  \n  <h1>sample</h1>\n  <p>Hello fixture Darlingerode</p>\n</body>\n</html>\n"
   }
  ],
  "records": {
-  "page-words.json": {
+  "records/alpha.json": {
+   "canvas": {
+    "id": "alpha",
+    "width": 1000,
+    "height": 1400
+   },
+   "source": {
+    "format": "tei",
+    "file": "multi.tei.xml",
+    "doc": "multi.tei"
+   },
+   "lines": [
+    {
+     "id": "a-l001",
+     "paraId": "alpha-para001",
+     "text": "Alpha",
+     "bbox": [
+      10,
+      10,
+      490,
+      50
+     ],
+     "source": {
+      "nativeId": "a-l001"
+     },
+     "words": [
+      {
+       "id": "a-w001",
+       "text": "Alpha",
+       "bbox": [
+        10,
+        10,
+        190,
+        50
+       ],
+       "source": {
+        "nativeId": "a-w001"
+       }
+      }
+     ]
+    },
+    {
+     "id": "a-l002",
+     "paraId": "alpha-para001",
+     "text": "Darlingerode",
+     "bbox": [
+      10,
+      80,
+      490,
+      50
+     ],
+     "source": {
+      "nativeId": "a-l002"
+     },
+     "words": [
+      {
+       "id": "a-w002",
+       "text": "Darlingerode",
+       "bbox": [
+        10,
+        80,
+        190,
+        50
+       ],
+       "source": {
+        "nativeId": "a-w002"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "records/beta.json": {
+   "canvas": {
+    "id": "beta",
+    "width": 1200,
+    "height": 1500
+   },
+   "source": {
+    "format": "tei",
+    "file": "multi.tei.xml",
+    "doc": "multi.tei"
+   },
+   "lines": [
+    {
+     "id": "b-l001",
+     "paraId": "beta-para001",
+     "text": "Beta",
+     "bbox": [
+      20,
+      20,
+      580,
+      60
+     ],
+     "source": {
+      "nativeId": "b-l001"
+     },
+     "words": [
+      {
+       "id": "b-w001",
+       "text": "Beta",
+       "bbox": [
+        20,
+        20,
+        280,
+        60
+       ],
+       "source": {
+        "nativeId": "b-w001"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "records/empty.json": {
+   "canvas": {
+    "id": "empty",
+    "width": 800,
+    "height": 900
+   },
+   "source": {
+    "format": "tei",
+    "file": "multi.tei.xml",
+    "doc": "multi.tei"
+   },
+   "lines": []
+  },
+  "records/page-words.json": {
    "canvas": {
     "id": "page-words",
     "width": 3199,
@@ -82,7 +238,8 @@
    },
    "source": {
     "format": "page",
-    "file": "page-words.xml"
+    "file": "page-words.xml",
+    "doc": "page-words"
    },
    "lines": [
     {
@@ -157,7 +314,7 @@
     }
    ]
   },
-  "page001.json": {
+  "records/page001.json": {
    "canvas": {
     "id": "page001",
     "width": 3199,
@@ -165,7 +322,8 @@
    },
    "source": {
     "format": "tei",
-    "file": "001_page001.xml"
+    "file": "001_page001.xml",
+    "doc": "001_page001"
    },
    "lines": [
     {
@@ -879,7 +1037,92 @@
     }
    ]
   },
-  "sample.json": {
+  "records/sample/sample.json": {
+   "canvas": {
+    "id": "sample",
+    "width": 1000,
+    "height": 1400
+   },
+   "source": {
+    "format": "hocr",
+    "file": "sample.hocr",
+    "doc": "sample"
+   },
+   "lines": [
+    {
+     "id": "line_1",
+     "paraId": "par_1",
+     "text": "Hello fixture",
+     "bbox": [
+      40,
+      60,
+      760,
+      60
+     ],
+     "source": {
+      "nativeId": "line_1"
+     },
+     "words": [
+      {
+       "id": "word_1",
+       "text": "Hello",
+       "bbox": [
+        40,
+        60,
+        160,
+        50
+       ],
+       "source": {
+        "nativeId": "word_1"
+       }
+      },
+      {
+       "id": "sample-w0002",
+       "text": "fixture",
+       "bbox": [
+        220,
+        60,
+        210,
+        50
+       ],
+       "source": {
+        "nativeId": ""
+       }
+      }
+     ]
+    },
+    {
+     "id": "sample-l002",
+     "paraId": "par_1",
+     "text": "Darlingerode",
+     "bbox": [
+      40,
+      160,
+      720,
+      60
+     ],
+     "source": {
+      "nativeId": ""
+     },
+     "words": [
+      {
+       "id": "sample-w0003",
+       "text": "Darlingerode",
+       "bbox": [
+        40,
+        160,
+        260,
+        50
+       ],
+       "source": {
+        "nativeId": ""
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "records/sample.alto/sample.json": {
    "canvas": {
     "id": "sample",
     "width": 1000,
@@ -887,7 +1130,8 @@
    },
    "source": {
     "format": "alto",
-    "file": "sample.alto.xml"
+    "file": "sample.alto.xml",
+    "doc": "sample.alto"
    },
    "lines": [
     {

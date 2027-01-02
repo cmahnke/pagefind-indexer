@@ -63,7 +63,7 @@ def test_resolve_sources_normalized():
         "sources": [{"dir": "a/b", "records": True, "exclude": ["x.xml"]}],
         "facets": {"sidecar": True, "entities": "config/entities.yaml"},
     }))
-    assert r["sources"] == [{"dir": "a/b", "mapping": None, "pageOrderFrom": None, "records": True, "exclude": ["x.xml"]}]
+    assert r["sources"] == [{"dir": "a/b", "mapping": None, "records": True, "exclude": ["x.xml"]}]
     assert r["facets_config"] == {"sidecar": True, "entities": "config/entities.yaml"}
 
 
@@ -141,8 +141,8 @@ def test_segment_sources_matches_oracle():
         got = [{"relativePath": rel, "content": html} for rel, _fp, html in pages]
         assert got == EXPECTED_SOURCES["pages"]
         records = {
-            p.name: json.loads(p.read_text(encoding="utf-8"))
-            for p in sorted((pathlib.Path(td) / "records").glob("*.json"))
+            str(p.relative_to(td)): json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(pathlib.Path(td).rglob("*.json"))
         }
         assert records == EXPECTED_SOURCES["records"]
 
@@ -189,6 +189,57 @@ def test_config_sources_fixture_loads():
     cfg = load_config(str(FIXTURES / "config-sources.yaml"))
     r = resolve_index(cfg)
     assert r["sources"] == [{
-        "dir": "tests/fixtures/sources-site", "mapping": None, "pageOrderFrom": None, "records": True, "exclude": [],
+        "dir": "tests/fixtures/sources-site", "mapping": None, "records": True, "exclude": [],
     }]
+    assert r["facets_config"] == {"sidecar": True, "entities": None}
+
+
+# ------------------------------------------------------------------ sources-only
+
+def test_resolve_sources_only_requires_output():
+    cfg = {"sources": [{"dir": "a/b", "records": True}]}
+    with pytest.raises(ConfigError, match="sources-only index requires an explicit output"):
+        resolve_index(cfg)
+
+
+def test_resolve_sources_only_with_cli_output():
+    cfg = {"sources": [{"dir": "a/b", "records": True}]}
+    r = resolve_index(cfg, cli_output="out")
+    assert r["source_dir"] == "a/b"
+    assert r["output_dir"] == "out"
+    assert r["include"] is None and r["exclude"] is None and r["ignore"] is None
+    assert r["index_config"] == {}
+    assert r["html_source"] is False
+    assert r["sources"] == [{"dir": "a/b", "mapping": None, "records": True, "exclude": []}]
+
+
+def test_resolve_sources_only_apply_cli_false_rejected():
+    cfg = {"sources": [{"dir": "a/b"}]}
+    with pytest.raises(ConfigError, match="sources-only index requires an explicit output"):
+        resolve_index(cfg, cli_output="out", apply_cli=False)
+
+
+@pytest.mark.parametrize("cfg,msg", [
+    ({}, "a sources-only index requires a non-empty 'sources:' section"),
+    ({"sources": []}, "a sources-only index requires a non-empty 'sources:' section"),
+    # Partial HTML sections keep historical errors (all-or-nothing).
+    ({"sources": [{"dir": "a/b"}], "files": {"output": "o"}}, "No source directory configured"),
+    ({"sources": [{"dir": "a/b"}], "content": {"ignore": []}}, "No file section in config!"),
+    ({"sources": [{"dir": "a/b"}], "index": {"body": ["x"]}}, "No file section in config!"),
+])
+def test_resolve_sources_only_failures(cfg, msg):
+    with pytest.raises(ConfigError, match=msg.replace("(", r"\(").replace(")", r"\)")):
+        resolve_index(cfg, cli_output="out")
+
+
+def test_resolve_full_config_html_source_true():
+    r = resolve_index(base_config())
+    assert r["html_source"] is True
+
+
+def test_config_sources_only_fixture_resolves():
+    cfg = load_config(str(FIXTURES / "config-sources-only.yaml"))
+    r = resolve_index(cfg, cli_output="tests/fixtures/out-sources-only")
+    assert r["source_dir"] == "tests/fixtures/sources-site"
+    assert r["html_source"] is False
     assert r["facets_config"] == {"sidecar": True, "entities": None}

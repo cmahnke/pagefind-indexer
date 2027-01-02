@@ -1,6 +1,6 @@
 {
   "name": "pagefind-indexer",
-  "version": "0.0.7",
+  "version": "0.1.2",
   "description": "An experimental HTML indexer that generates a Pagefind search index using a external configuration. (TypeScript implementation, mirrors the Python indexer in indexer/.)",
   "license": "AGPL-3.0-or-later",
   "author": {

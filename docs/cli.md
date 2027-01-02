@@ -6,8 +6,8 @@ While most configuration lives in the YAML/JSON file, the script accepts the fol
 | :--- | :--- | :--- |
 | `-c, --config` | **Required.** Path to the configuration file: JSON, YAML, or (TypeScript implementation only) a JS/TS module (`.js`/`.mjs`/`.cjs`/`.ts`/`.mts`/`.cts`) — see the [Configuration Guide](./config.md#javascripttypescript-configuration-typescript-implementation-only) and [Writing Enrichment Plugins](./plugins.md). | None |
 | `-h, --help` | Shows the help message and exits. | None |
-| `-s, --source` | Source directory (Overrides `files.source`). | Config value |
-| `-o, --output` | Output directory (Overrides `files.output`). | `<source>/pagefind` |
+| `-s, --source` | Source directory (Overrides `files.source`). Ignored for sources-only indexes (no `files:` section). | Config value |
+| `-o, --output` | Output directory (Overrides `files.output`). Required for sources-only indexes (no `files.output` to fall back on). | `<source>/pagefind` |
 | `--index NAME` | Build only the named index (repeatable). With multiple indexes in one config file, omitting this builds **all** of them sequentially. `-s`/`-o` apply to the first selected index only (with a warning when more than one is selected). Unknown names exit `2` listing the available names. | All indexes |
 | `-l, --limit` | **Max Wikidata API requests per second.** Prevents IP bans. | `1` |
 | `-d, --debug` | Enables verbose DEBUG logging. | `False` |
